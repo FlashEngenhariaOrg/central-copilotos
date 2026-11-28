@@ -30,11 +30,27 @@ Atualizar depois: `claude plugin marketplace update flash` e `claude plugin upda
 - **Servidor MCP `flash-central`** (`.mcp.json`): `https://api.flashengenharia.com.br/flash-central-mcp/1.0.0/mcp`.
   Ferramentas de cards (listar, ver, árvore, criar, editar, mover, comentar, entregar, assumir, transferir, dependências, fechar com decisões), chat (caixa, enviar, responder, baixa), contatos, equipe do épico, atividade, busca de decisões e indicadores do projeto. Prompts: `comecar_sessao`, `fechar_card`, `abrir_chamado`, `entregar_card`.
 - **Hook** (`hooks/hooks.json`): ao abrir a sessão e a cada mensagem sua, pergunta à Central (com `curl`, que já vem no Windows, Mac e Linux) se chegou mensagem nova no chat e coloca no contexto do copiloto. Cada mensagem é avisada uma vez só (a Central registra a visualização). Não dá baixa. Não precisa de Python nem de shell.
+- **Ganchos do A2A** (desde a 0.6.0, no mesmo `hooks.json`): a cada mensagem sua o plugin manda o gancho ao `/hook` do A2A com a sua chave de ator (só ela; a chave dos copilotos não vai ao A2A). Na **primeira** mensagem o A2A lê a marca do papel e devolve o acordar, que entra no contexto; nas seguintes só registra o batimento ("estou viva"). Ao fim de cada turno (`Stop`) grava o ponto de controle. Timeout curto: se o A2A não responder, a aba segue normal.
 - **Skill `central`**: o resumo de como usar as ferramentas.
 
 **Desde a 0.4.0 o MCP é o canal oficial dos copilotos** para cards e chat. A REST (`/sync/demandas`, `/copilot/bridge/*`) e o `scripts/copilot_bridge.py` ficaram só como contingência, para quando o MCP estiver fora do ar.
 
 As regras de convivência que o copiloto segue vêm do próprio servidor (campo `instructions`), editadas no banco da Central: mudam sem atualizar o plugin.
+
+## Papéis das abas (0.6.0)
+
+O papel nasce da **marca no primeiro pedido** da aba. O estado de trabalho é do ator (a chave da dupla), não da aba.
+
+| Marca no primeiro pedido | Papel | O que a aba recebe ao acordar |
+|---|---|---|
+| `frente: #N` (N = id do card) | **frente** (subaba) | só o recorte do próprio card: objetivo, pronto quando, última passagem, próximo passo, dependências e regras |
+| `você é a Nyx - Central` | **central** | o quadro compacto do ator: "com você", alertas, esperando terceiros, andando sozinhas |
+| nenhuma | **avulsa** | só quem é, com o aviso de que não é a Central |
+
+- **Abrir uma subaba:** comece o primeiro pedido com `frente: #1200` (o id global do card). Uma aba ativa por frente; se já houver outra, o acordar avisa e pergunta se esta deve assumir.
+- **Abrir uma Central:** comece com `você é a Nyx - Central` (ou o nome da sua Central). Uma Central por vez por dupla.
+- O posto é liberado pela passagem ou por falta de batimento (fim do expediente).
+- A subaba reporta por **passagem** no card; a Central lê o quadro, não cada aba.
 
 ## Outros clientes MCP (sem plugin)
 
