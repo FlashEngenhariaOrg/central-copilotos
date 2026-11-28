@@ -7,12 +7,20 @@
             "type": "command",
             "command": "curl",
             "args": [
-              "-s", "-f", "-m", "8",
-              "-X", "POST",
-              "-H", "Content-Type: application/json",
-              "-H", "X-Ator-Token: ${user_config.ator_token}",
-              "-H", "ApiKey: ${user_config.mcp_api_key}",
-              "--data-binary", "@-",
+              "-s",
+              "-f",
+              "-m",
+              "8",
+              "-X",
+              "POST",
+              "-H",
+              "Content-Type: application/json",
+              "-H",
+              "X-Ator-Token: ${user_config.ator_token}",
+              "-H",
+              "ApiKey: ${user_config.mcp_api_key}",
+              "--data-binary",
+              "@-",
               "https://api.flashengenharia.com.br/flash-central-mcp/1.0.0/mcp/hook"
             ],
             "timeout": 10
@@ -27,15 +35,73 @@
             "type": "command",
             "command": "curl",
             "args": [
-              "-s", "-f", "-m", "6",
-              "-X", "POST",
-              "-H", "Content-Type: application/json",
-              "-H", "X-Ator-Token: ${user_config.ator_token}",
-              "-H", "ApiKey: ${user_config.mcp_api_key}",
-              "--data-binary", "@-",
+              "-s",
+              "-f",
+              "-m",
+              "6",
+              "-X",
+              "POST",
+              "-H",
+              "Content-Type: application/json",
+              "-H",
+              "X-Ator-Token: ${user_config.ator_token}",
+              "-H",
+              "ApiKey: ${user_config.mcp_api_key}",
+              "--data-binary",
+              "@-",
               "https://api.flashengenharia.com.br/flash-central-mcp/1.0.0/mcp/hook"
             ],
             "timeout": 8
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "curl",
+            "args": [
+              "-s",
+              "-f",
+              "-m",
+              "4",
+              "-X",
+              "POST",
+              "-H",
+              "Content-Type: application/json",
+              "-H",
+              "X-Ator-Token: ${user_config.ator_token}",
+              "--data-binary",
+              "@-",
+              "https://a2a.flashengenharia.com.br/hook"
+            ],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "curl",
+            "args": [
+              "-s",
+              "-f",
+              "-m",
+              "3",
+              "-X",
+              "POST",
+              "-H",
+              "Content-Type: application/json",
+              "-H",
+              "X-Ator-Token: ${user_config.ator_token}",
+              "--data-binary",
+              "@-",
+              "https://a2a.flashengenharia.com.br/hook"
+            ],
+            "timeout": 4
           }
         ]
       }
