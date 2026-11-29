@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "flash-central": {
+      "type": "http",
+      "url": "https://api.flashengenharia.com.br/flash-central-mcp/1.0.0/mcp",
+      "headers": {
+        "X-Ator-Token": "${user_config.ator_token}",
+        "ApiKey": "${user_config.mcp_api_key}"
+      }
+    },
+    "a2a": {
+      "type": "http",
+      "url": "https://a2a.flashengenharia.com.br/mcp",
+      "headers": {
+        "X-Ator-Token": "${user_config.ator_token}"
+      }
+    }
+  }
+}

@@ -37,6 +37,19 @@ Atualizar depois: `claude plugin marketplace update flash` e `claude plugin upda
 
 As regras de convivência que o copiloto segue vêm do próprio servidor (campo `instructions`), editadas no banco da Central: mudam sem atualizar o plugin.
 
+## Corte do A2A (0.7.0) e plano de volta
+
+A 0.7.0 é a versão do **corte da Fase C**: os copilotos usam o MCP do **A2A** (`a2a`) para cards, decisões, fechamento, chat e memória (ferramentas `item_*`, `comentario_criar`, `chat_*`... equivalência na skill `central`). O MCP da Central (`flash-central`) **deixa de ser declarado**; o plugin mantém só o aviso de mensagens novas do chat (gancho da Central, com a chave dos copilotos, até o A2A avisar sozinho: confirmar no roteiro do corte). As chaves pedidas na instalação são as mesmas, então ninguém digita nada de novo.
+
+**Esta versão só vale no dia do corte.** Não atualize antes: até lá, os cards e o chat ficam na Central.
+
+**Plano de volta (um comando):** o marketplace traz o plugin `flash-central-legado`, a 0.6.0 com o MCP da Central. Não instale os dois juntos.
+```
+claude plugin uninstall flash-central@flash
+claude plugin install flash-central-legado@flash
+```
+Reinicie a sessão. As ferramentas voltam como `mcp__plugin_flash-central-legado_flash-central__*` (o prefixo muda por causa do nome do plugin). Para voltar ao novo, faça o inverso. A ordem do dia, com o plano de volta de cada passo, está em `docs/corte_fase_c.md` do repositório `FlashEngenhariaOrg/a2a`.
+
 ## Papéis das abas (0.6.0)
 
 O papel nasce da **marca no primeiro pedido** da aba. O estado de trabalho é do ator (a chave da dupla), não da aba.
