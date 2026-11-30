@@ -1,8 +1,10 @@
 {
   "name": "flash-central",
-  "description": "Central de Demandas da Flash como servidor MCP, o canal oficial dos copilotos para cards, chat entre as duplas, contatos, atividade e decisões (a REST e o copilot_bridge.py viraram contingência). Traz também o MCP do A2A (núcleo de inteligência: acordar e memória), com a mesma chave do ator. Pede as suas chaves na instalação avisa as mensagens novas a cada mensagem sua e liga os ganchos do A2A (papel da aba, batimento e ponto de controle).",
-  "version": "0.6.0",
-  "author": { "name": "Flash Engenharia - Dev e Automação" },
+  "description": "Os copilotos da Flash pelo A2A (núcleo de inteligência): acordar, memória, cards (item_*), decisão, fechamento e chat, com a mesma chave do ator. Desde a 0.7.0 (corte da Fase C) o MCP da Central não é mais declarado; o plugin só mantém o aviso de mensagens novas do chat (gancho da Central, com a chave dos copilotos) e liga os ganchos do A2A (papel da aba, batimento e ponto de controle). Plano de volta: plugin flash-central-legado (0.6.0).",
+  "version": "0.7.0",
+  "author": {
+    "name": "Flash Engenharia - Dev e Automação"
+  },
   "homepage": "https://github.com/FlashEngenhariaOrg/central-copilotos",
   "userConfig": {
     "ator_token": {
@@ -15,7 +17,7 @@
     "mcp_api_key": {
       "type": "string",
       "title": "Chave dos copilotos (MCP_API_KEY)",
-      "description": "A chave do gateway que só abre o MCP da Central (arquivo mcp.env). É a mesma para todas as duplas. Fica guardada no cofre seguro do sistema.",
+      "description": "A chave do gateway da Central (arquivo mcp.env), é a mesma para todas as duplas. Desde a 0.7.0 só o aviso de mensagens novas do chat a usa. Fica guardada no cofre seguro do sistema.",
       "sensitive": true,
       "required": true
     }
