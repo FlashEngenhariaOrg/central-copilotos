@@ -39,7 +39,7 @@ As regras de convivência que o copiloto segue vêm do próprio servidor (campo 
 
 ## Abas pai e filhas (0.7.1, #1347)
 
-A skill `central` passa a trazer o roteiro das abas: toda aba aberta enquanto a Central está viva nasce filha dela (o A2A grava o vínculo); com card, a aba acorda como frente sozinha; fecha o ciclo com `frente_encerrar` (passagem, lição e faxina) e fala com a Central por `aba_avisar`. Os ganchos não mudam. Depende do A2A com o a2a#55 no ar.
+A skill `central` passa a trazer o roteiro das abas: toda aba aberta enquanto a Central está viva nasce filha dela (o A2A grava o vínculo); com card, a aba acorda como frente sozinha; fecha o ciclo com `frente_encerrar` (passagem, lição e faxina) e fala com a Central por `aba_avisar`. Ganchos novos para o A2A: `PreCompact` (o estado da Central vira instrução do resumo) e `SessionStart` com `compact|resume` (a aba retoma com o acordar do papel); o `Stop` já ia ao A2A e agora grava a última resposta da Central. A skill traz também as aprovações (`aprovacao_*`): auto-merge só com aprovação registrada. Depende do A2A com a2a#55, #56 e #57 no ar.
 
 ## Corte do A2A (0.7.0) e plano de volta
 
