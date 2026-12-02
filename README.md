@@ -25,6 +25,18 @@ claude plugin configure flash-central@flash
 
 Atualizar depois: `claude plugin marketplace update flash` e `claude plugin update flash-central@flash` (ou ligue a atualização automática em `/plugin` > Marketplaces).
 
+## Instalar no Antigravity (IDE e CLI)
+
+Para o **Antigravity** (IDE e CLI), o repositório traz o plugin nativo `plugins/flash-central-antigravity/` (com `plugin.json`, `mcp_config.json`, `hooks.json`, `scripts/hook.ps1` e a skill `central`).
+
+> **Importante:** sempre copie/instale o plugin na pasta **global** de plugins do usuário — **não** o deixe apenas dentro de um repositório — para que funcione em todas as sessões e workspaces:
+> - **Windows:** `%USERPROFILE%\.gemini\config\plugins\flash-central-antigravity\`
+> - **Linux / macOS:** `~/.gemini/config/plugins/flash-central-antigravity/`
+
+1. **Copie a pasta** `plugins/flash-central-antigravity/` para `%USERPROFILE%\.gemini\config\plugins\flash-central-antigravity\` (ou `~/.gemini/config/plugins/flash-central-antigravity/`).
+2. **Configure a chave do MCP pela UI:** abra **Customizações → Plugins → Flash Central (A2A)**, preencha a variável `ator_token` (sua chave `fla_...`) e habilite o plugin.
+3. **Hooks no Windows (`instalar_chaves.ps1`):** os hooks de ciclo de vida (`SessionStart`, `PreInvocation`, `Stop`) em `scripts/hook.ps1` leem `flash/FLASH_ATOR_TOKEN` e `flash/MCP_API_KEY` diretamente do Gerenciador de Credenciais do Windows (sem gravar nenhum segredo em disco). Execute o `instalar_chaves.ps1` para gravar essas credenciais no cofre do Windows caso ainda não estejam cadastradas.
+
 ## O que o plugin traz
 
 - **Servidor MCP `flash-central`** (`.mcp.json`): `https://api.flashengenharia.com.br/flash-central-mcp/1.0.0/mcp`.
