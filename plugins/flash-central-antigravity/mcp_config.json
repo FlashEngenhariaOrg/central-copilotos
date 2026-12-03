@@ -1,16 +1,13 @@
 {
   "mcpServers": {
     "a2a": {
-      "url": "https://a2a.flashengenharia.com.br/mcp",
-      "headers": {
-        "X-Ator-Token": "${ator_token}"
-      },
-      "variables": [
-        {
-          "name": "ator_token",
-          "title": "Chave do ator da sua dupla",
-          "description": "A chave que o Jonathan entregou para a sua dupla (começa com fla_). Diz à Central e ao A2A quem você é."
-        }
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "./scripts/a2a_stdio_bridge.ps1"
       ]
     }
   }
