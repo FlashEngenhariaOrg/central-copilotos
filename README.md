@@ -25,6 +25,18 @@ claude plugin configure flash-central@flash
 
 Atualizar depois: `claude plugin marketplace update flash` e `claude plugin update flash-central@flash` (ou ligue a atualização automática em `/plugin` > Marketplaces).
 
+## Instalar no Antigravity (IDE e CLI)
+
+Para o **Antigravity** (IDE e CLI), o repositório traz o plugin nativo `plugins/flash-central-antigravity/` (com `plugin.json`, `mcp_config.json`, `hooks.json`, `scripts/a2a_stdio_bridge.ps1`, `scripts/hook.ps1` e a skill `central`).
+
+> **Importante:** sempre copie/instale o plugin na pasta **global** de plugins do usuário — **não** o deixe apenas dentro de um repositório — para que funcione em todas as sessões e workspaces:
+> - **Windows:** `%USERPROFILE%\.gemini\config\plugins\flash-central-antigravity\`
+> - **Linux / macOS:** `~/.gemini/config/plugins/flash-central-antigravity/`
+
+1. **Grave as chaves no Cofre do Windows (`instalar_chaves.ps1`):** execute o `instalar_chaves.ps1` caso ainda não tenha cadastrado suas credenciais (`flash/FLASH_ATOR_TOKEN` e `flash/MCP_API_KEY`). **Não é necessário preencher nenhuma chave na UI do Antigravity**: tanto a ponte MCP (`scripts/a2a_stdio_bridge.ps1`, 100% PowerShell puro) quanto os hooks de ciclo de vida (`scripts/hook.ps1`) leem as credenciais diretamente da memória do Gerenciador de Credenciais do Windows (sem gravar nenhum segredo em disco).
+2. **Copie a pasta** `plugins/flash-central-antigravity/` para `%USERPROFILE%\.gemini\config\plugins\flash-central-antigravity\` (ou `~/.gemini/config/plugins/flash-central-antigravity/`).
+3. **Habilite o plugin** em **Customizações → Plugins → Flash Central (A2A)** (sem precisar digitar nenhuma chave na UI).
+
 ## O que o plugin traz
 
 - **Servidor MCP `flash-central`** (`.mcp.json`): `https://api.flashengenharia.com.br/flash-central-mcp/1.0.0/mcp`.
