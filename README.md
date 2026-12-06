@@ -37,6 +37,10 @@ Atualizar depois: `claude plugin marketplace update flash` e `claude plugin upda
 
 As regras de convivência que o copiloto segue vêm do próprio servidor (campo `instructions`), editadas no banco da Central: mudam sem atualizar o plugin.
 
+## Fim da sessão vai ao A2A (0.7.2, #1498)
+
+Gancho novo `SessionEnd`: quando o app fecha ou arquiva a sessão, o A2A fica sabendo na hora. A aba de frente que saiu sem `frente_encerrar` vira **PERDIDA** e a Central decide com `aba_dar_baixa` (dar baixa, manter ou pedir o encerramento); sem decisão, a baixa é automática em 7 dias. O A2A já aceita o evento hoje (marca a aba como fechada no app); a parte da PERDIDA chega com o a2a do #1498.
+
 ## Abas pai e filhas (0.7.1, #1347)
 
 A skill `central` passa a trazer o roteiro das abas: toda aba aberta enquanto a Central está viva nasce filha dela (o A2A grava o vínculo); com card, a aba acorda como frente sozinha; fecha o ciclo com `frente_encerrar` (passagem, lição e faxina) e fala com a Central por `aba_avisar`. Ganchos novos para o A2A: `PreCompact` (o estado da Central vira instrução do resumo) e `SessionStart` com `compact|resume` (a aba retoma com o acordar do papel); o `Stop` já ia ao A2A e agora grava a última resposta da Central. A skill traz também as aprovações (`aprovacao_*`): auto-merge só com aprovação registrada. Depende do A2A com a2a#55, #56 e #57 no ar.

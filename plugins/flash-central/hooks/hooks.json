@@ -156,6 +156,32 @@
           }
         ]
       }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "curl",
+            "args": [
+              "-s",
+              "-f",
+              "-m",
+              "3",
+              "-X",
+              "POST",
+              "-H",
+              "Content-Type: application/json",
+              "-H",
+              "X-Ator-Token: ${user_config.ator_token}",
+              "--data-binary",
+              "@-",
+              "https://a2a.flashengenharia.com.br/hook"
+            ],
+            "timeout": 4
+          }
+        ]
+      }
     ]
   }
 }
