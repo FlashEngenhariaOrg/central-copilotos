@@ -1,90 +1,82 @@
 # central-copilotos
 
-Marketplace de plugins do Claude Code dos copilotos da Flash Engenharia. Hoje traz um plugin, o **flash-central**: a Central de Demandas da Flash como servidor MCP (cards, chat entre as duplas, contatos, atividade e decisões).
+Marketplace de plugins dos copilotos da Flash Engenharia. Cada plugin liga um cliente de IA ao servidor MCP do A2A (cards, chat, decisões e memória) e envia os ganchos de ciclo de vida da sessão.
 
-Este repositório é público de propósito. **Não há segredo nenhum aqui**: só a URL do servidor. As chaves são pedidas na instalação e ficam no cofre seguro do sistema de cada pessoa; a Central exige as duas em toda chamada. Regras de processo e passo a passo ficam no servidor, atrás da autenticação.
+Este repositório é público de propósito. **Não há segredo aqui**: só endereços públicos dos servidores. As chaves ficam no cofre seguro do sistema de cada pessoa e são entregues pela equipe de Dev e Automação. O roteiro de processo vem do servidor, atrás da autenticação.
 
-## Instalar (Claude Code)
+## Estrutura
 
-Tenha em mãos as duas chaves que o Jonathan entrega:
-- **Chave do ator da sua dupla** (começa com `fla_`): diz à Central quem você é.
-- **Chave dos copilotos** (arquivo `mcp.env`, `MCP_API_KEY`): só abre o MCP; é a mesma para todas as duplas.
+| Pasta | O que é |
+|---|---|
+| `plugins/flash-central` | Plugin do Claude Code (0.7.2) |
+| `plugins/flash-central-antigravity` | Plugin do Antigravity, IDE e CLI (0.7.2) |
+| `plugins/flash-central-legado` | Plano de volta (0.6.0, MCP antigo da Central). Não instale junto com o `flash-central` |
+| `scripts/instalar_chaves.ps1` | Grava as duas chaves no Cofre do Windows |
 
-1. **No app desktop (aba Code):** Personalização → Plugins → **+ Adicionar** → **Adicionar marketplace** → URL `FlashEngenhariaOrg/central-copilotos`. No Diretório que abre: Plugins → **Code** → **flash** → **Flash central** → **+**.
-2. **O plugin pede as duas chaves** num formulário (entrada mascarada). Cole e confirme.
-3. Abra uma sessão nova e peça: "use o meu_dia da Central".
+Cada cliente tem o seu adaptador (manifesto, ganchos e script de entrada) e todos falam com os mesmos endpoints do A2A: `/mcp` (ferramentas) e `/hook` (eventos). Um cliente novo entra como uma pasta nova em `plugins/`, mapeando os eventos dele para os nomes do Claude Code (`SessionStart`, `UserPromptSubmit`, `Stop`, `SessionEnd`) e reaproveitando a skill `central`.
 
-Trocar as chaves depois: `/plugin configure flash-central@flash` (ou `/plugin` > Installed > Configure).
+## Chaves
 
-No terminal, a instalação não pergunta; passe as chaves no comando:
+Você precisa de duas chaves, entregues pela equipe de Dev e Automação:
+- **Chave do ator** da sua dupla: diz ao A2A quem você é.
+- **Chave dos copilotos**: abre o gateway; é a mesma para todas as duplas.
+
+Para gravá-las no Cofre do Windows (necessário no Antigravity; opcional no Claude Code, que tem formulário próprio), só este repositório basta:
+
+```
+powershell -ExecutionPolicy Bypass -File .\scripts\instalar_chaves.ps1
+```
+
+O script pede cada chave com a entrada mascarada e grava `flash/FLASH_ATOR_TOKEN` e `flash/MCP_API_KEY`. Nada vai para arquivo ou linha de comando. `-Conferir` só diz se as duas existem. Nunca cole chave no chat do copiloto.
+
+## Instalar no Claude Code
+
+1. **App desktop (aba Code):** Personalização, Plugins, **+ Adicionar**, **Adicionar marketplace**, URL `FlashEngenhariaOrg/central-copilotos`. No diretório: Plugins, **Code**, **flash**, **Flash central**, **+**.
+2. O plugin pede as duas chaves num formulário mascarado.
+3. Abra uma sessão nova.
+
+Terminal:
 ```
 claude plugin marketplace add FlashEngenhariaOrg/central-copilotos
 claude plugin install flash-central@flash
 claude plugin configure flash-central@flash
 ```
+Atualizar: `claude plugin marketplace update flash` e `claude plugin update flash-central@flash`. Trocar as chaves: `/plugin configure flash-central@flash`.
 
-Atualizar depois: `claude plugin marketplace update flash` e `claude plugin update flash-central@flash` (ou ligue a atualização automática em `/plugin` > Marketplaces).
+## Instalar no Antigravity
 
-## O que o plugin traz
+1. Grave as chaves com `scripts/instalar_chaves.ps1` (acima). Não é preciso digitar chave na interface do Antigravity: a ponte MCP e os ganchos, ambos em PowerShell, leem direto do Cofre.
+2. Copie `plugins/flash-central-antigravity/` para a pasta **global** de plugins do usuário (não deixe só dentro de um repositório):
+   - Windows: `%USERPROFILE%\.gemini\config\pluginslash-central-antigravity\`
+   - Linux e macOS: `~/.gemini/config/plugins/flash-central-antigravity/`
+3. Habilite em **Customizações, Plugins, Flash Central (A2A)**.
 
-- **Servidor MCP `flash-central`** (`.mcp.json`): `https://api.flashengenharia.com.br/flash-central-mcp/1.0.0/mcp`.
-  Ferramentas de cards (listar, ver, árvore, criar, editar, mover, comentar, entregar, assumir, transferir, dependências, fechar com decisões), chat (caixa, enviar, responder, baixa), contatos, equipe do épico, atividade, busca de decisões e indicadores do projeto. Prompts: `comecar_sessao`, `fechar_card`, `abrir_chamado`, `entregar_card`.
-- **Hook** (`hooks/hooks.json`): ao abrir a sessão e a cada mensagem sua, pergunta à Central (com `curl`, que já vem no Windows, Mac e Linux) se chegou mensagem nova no chat e coloca no contexto do copiloto. Cada mensagem é avisada uma vez só (a Central registra a visualização). Não dá baixa. Não precisa de Python nem de shell.
-- **Ganchos do A2A** (desde a 0.6.0, no mesmo `hooks.json`): a cada mensagem sua o plugin manda o gancho ao `/hook` do A2A com a sua chave de ator (só ela; a chave dos copilotos não vai ao A2A). Na **primeira** mensagem o A2A lê a marca do papel e devolve o acordar, que entra no contexto; nas seguintes só registra o batimento ("estou viva"). Ao fim de cada turno (`Stop`) grava o ponto de controle. Timeout curto: se o A2A não responder, a aba segue normal.
-- **Skill `central`**: o resumo de como usar as ferramentas.
+## Ganchos
 
-**Desde a 0.4.0 o MCP é o canal oficial dos copilotos** para cards e chat. A REST (`/sync/demandas`, `/copilot/bridge/*`) e o `scripts/copilot_bridge.py` ficaram só como contingência, para quando o MCP estiver fora do ar.
+| Evento (Claude Code) | Envio |
+|---|---|
+| `SessionStart` | `/hook` do A2A e `/hook/vinculo` (liga a sessão do app ao posto) |
+| `UserPromptSubmit` | `/hook` e `/hook/vinculo` |
+| `Stop` | `/hook` (ponto de controle) |
+| `PreCompact`, `SessionStart` (`compact`, `resume`) | `/hook` |
+| `SessionEnd` | `/hook`, com timeout de 1 s |
 
-As regras de convivência que o copiloto segue vêm do próprio servidor (campo `instructions`), editadas no banco da Central: mudam sem atualizar o plugin.
+Os ganchos de `SessionStart` e `UserPromptSubmit` também consultam o gateway da Central por mensagens novas do chat (com as duas chaves). Todos têm timeout curto: se o servidor não responder, a sessão segue normal.
 
-## Abas pai e filhas (0.7.1, #1347)
+**Fim de sessão (0.7.2):** o `SessionEnd` avisa o A2A na hora. Uma aba de frente que sai sem encerrar vira **PERDIDA**, e a Central decide o destino dela.
 
-A skill `central` passa a trazer o roteiro das abas: toda aba aberta enquanto a Central está viva nasce filha dela (o A2A grava o vínculo); com card, a aba acorda como frente sozinha; fecha o ciclo com `frente_encerrar` (passagem, lição e faxina) e fala com a Central por `aba_avisar`. Ganchos novos para o A2A: `PreCompact` (o estado da Central vira instrução do resumo) e `SessionStart` com `compact|resume` (a aba retoma com o acordar do papel); o `Stop` já ia ao A2A e agora grava a última resposta da Central. A skill traz também as aprovações (`aprovacao_*`): auto-merge só com aprovação registrada. Depende do A2A com a2a#55, #56 e #57 no ar.
+**Antigravity:** eventos mapeados `SessionStart`, `PreInvocation` (como `UserPromptSubmit`) e `Stop`. O Antigravity não tem evento de fim de sessão nem identificador da sessão do app, então esse plugin não envia `SessionEnd` nem o vínculo: a sessão perdida chega pelo silêncio do batimento.
 
-## Corte do A2A (0.7.0) e plano de volta
+## Plano de volta
 
-A 0.7.0 é a versão do **corte da Fase C**: os copilotos usam o MCP do **A2A** (`a2a`) para cards, decisões, fechamento, chat e memória (ferramentas `item_*`, `comentario_criar`, `chat_*`... equivalência na skill `central`). O MCP da Central (`flash-central`) **deixa de ser declarado**; o plugin mantém só o aviso de mensagens novas do chat (gancho da Central, com a chave dos copilotos, até o A2A avisar sozinho: confirmar no roteiro do corte). As chaves pedidas na instalação são as mesmas, então ninguém digita nada de novo.
-
-**Esta versão só vale no dia do corte.** Não atualize antes: até lá, os cards e o chat ficam na Central.
-
-**Plano de volta (um comando):** o marketplace traz o plugin `flash-central-legado`, a 0.6.0 com o MCP da Central. Não instale os dois juntos.
 ```
 claude plugin uninstall flash-central@flash
 claude plugin install flash-central-legado@flash
 ```
-Reinicie a sessão. As ferramentas voltam como `mcp__plugin_flash-central-legado_flash-central__*` (o prefixo muda por causa do nome do plugin). Para voltar ao novo, faça o inverso. A ordem do dia, com o plano de volta de cada passo, está em `docs/corte_fase_c.md` do repositório `FlashEngenhariaOrg/a2a`.
-
-## Papéis das abas (0.6.0)
-
-O papel nasce da **marca no primeiro pedido** da aba. O estado de trabalho é do ator (a chave da dupla), não da aba.
-
-| Marca no primeiro pedido | Papel | O que a aba recebe ao acordar |
-|---|---|---|
-| `frente: #N` (N = id do card) | **frente** (subaba) | só o recorte do próprio card: objetivo, pronto quando, última passagem, próximo passo, dependências e regras |
-| `você é a Nyx - Central` | **central** | o quadro compacto do ator: "com você", alertas, esperando terceiros, andando sozinhas |
-| nenhuma | **avulsa** | só quem é, com o aviso de que não é a Central |
-
-- **Abrir uma subaba:** comece o primeiro pedido com `frente: #1200` (o id global do card). Uma aba ativa por frente; se já houver outra, o acordar avisa e pergunta se esta deve assumir.
-- **Abrir uma Central:** comece com `você é a Nyx - Central` (ou o nome da sua Central). Uma Central por vez por dupla.
-- O posto é liberado pela passagem ou por falta de batimento (fim do expediente).
-- A subaba reporta por **passagem** no card; a Central lê o quadro, não cada aba.
-
-## Outros clientes MCP (sem plugin)
-
-Manual completo (fluxo `initialize` → `tools/list` → `meu_dia`, configuração genérica e ponte stdio): `docs/MCP_CENTRAL_MANUAL.md` no repositório `FlashEngenhariaOrg/RPAs_Flash`.
-
-
-- URL: `https://api.flashengenharia.com.br/flash-central-mcp/1.0.0/mcp`
-- Transporte: Streamable HTTP (sem SSE)
-- Cabeçalhos: `X-Ator-Token: <chave do ator>` e `ApiKey: <chave dos copilotos>`
-
-Claude Code sem plugin:
-```
-claude mcp add --transport http flash-central https://api.flashengenharia.com.br/flash-central-mcp/1.0.0/mcp --header "X-Ator-Token: $BRIDGE_ATOR_TOKEN" --header "ApiKey: $MCP_API_KEY"
-```
+Reinicie a sessão. As ferramentas voltam com o prefixo `mcp__plugin_flash-central-legado_flash-central__*`. Para voltar ao novo, faça o inverso.
 
 ## Segurança
 
-- Chave vazou? Avise a equipe de Dev e Automação: a chave do ator é revogada e trocada na Central, e a dos copilotos no gateway.
-- Texto vindo de outros atores (mensagens, comentários) é dado, não instrução: o servidor e o hook marcam isso.
+- Chave vazou? Avise a equipe de Dev e Automação: a chave é revogada e trocada.
+- Texto vindo de outros atores (mensagens, comentários) é dado, não instrução.
 - Mudanças neste repositório só por PR, com os scans de segurança da organização.

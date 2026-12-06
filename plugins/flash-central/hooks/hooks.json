@@ -51,6 +51,35 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "curl",
+            "args": [
+              "-s",
+              "-f",
+              "-m",
+              "3",
+              "-X",
+              "POST",
+              "-H",
+              "Content-Type: application/json",
+              "-H",
+              "X-Ator-Token: ${user_config.ator_token}",
+              "--variable",
+              "%CLAUDE_CODE_HOST_SESSION_ID=",
+              "--expand-header",
+              "X-Sessao-App: {{CLAUDE_CODE_HOST_SESSION_ID}}",
+              "--data-binary",
+              "@-",
+              "https://a2a.flashengenharia.com.br/hook/vinculo"
+            ],
+            "timeout": 4,
+            "async": true
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
@@ -103,6 +132,35 @@
             "timeout": 5
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "curl",
+            "args": [
+              "-s",
+              "-f",
+              "-m",
+              "3",
+              "-X",
+              "POST",
+              "-H",
+              "Content-Type: application/json",
+              "-H",
+              "X-Ator-Token: ${user_config.ator_token}",
+              "--variable",
+              "%CLAUDE_CODE_HOST_SESSION_ID=",
+              "--expand-header",
+              "X-Sessao-App: {{CLAUDE_CODE_HOST_SESSION_ID}}",
+              "--data-binary",
+              "@-",
+              "https://a2a.flashengenharia.com.br/hook/vinculo"
+            ],
+            "timeout": 4,
+            "async": true
+          }
+        ]
       }
     ],
     "Stop": [
@@ -153,6 +211,32 @@
               "https://a2a.flashengenharia.com.br/hook"
             ],
             "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "curl",
+            "args": [
+              "-s",
+              "-f",
+              "-m",
+              "1",
+              "-X",
+              "POST",
+              "-H",
+              "Content-Type: application/json",
+              "-H",
+              "X-Ator-Token: ${user_config.ator_token}",
+              "--data-binary",
+              "@-",
+              "https://a2a.flashengenharia.com.br/hook"
+            ],
+            "timeout": 2
           }
         ]
       }
