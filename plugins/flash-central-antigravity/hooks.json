@@ -3,22 +3,22 @@
     "SessionStart": [
       {
         "type": "command",
-        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/hook.ps1 -Evento SessionStart",
-        "timeout": 12
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/gancho.ps1 -Cliente antigravity -Evento SessionStart",
+        "timeout": 18
       }
     ],
     "PreInvocation": [
       {
         "type": "command",
-        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/hook.ps1 -Evento PreInvocation",
-        "timeout": 10
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/gancho.ps1 -Cliente antigravity -Evento PreInvocation",
+        "timeout": 13
       }
     ],
     "Stop": [
       {
         "type": "command",
-        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/hook.ps1 -Evento Stop",
-        "timeout": 6
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/gancho.ps1 -Cliente antigravity -Evento Stop",
+        "timeout": 4
       }
     ]
   }
