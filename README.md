@@ -4,16 +4,29 @@ Marketplace de plugins dos copilotos da Flash Engenharia. Cada plugin liga um cl
 
 Este repositório é público de propósito. **Não há segredo aqui**: só endereços públicos dos servidores. As chaves ficam no cofre seguro do sistema de cada pessoa e são entregues pela equipe de Dev e Automação. O roteiro de processo vem do servidor, atrás da autenticação.
 
-## Estrutura
+## Estrutura (núcleo único e adaptadores finos)
 
-| Pasta | O que é |
+| Pasta ou arquivo | O que é |
 |---|---|
-| `plugins/flash-central` | Plugin do Claude Code (0.7.2) |
-| `plugins/flash-central-antigravity` | Plugin do Antigravity, IDE e CLI (0.7.2) |
-| `plugins/flash-central-legado` | Plano de volta (0.6.0, MCP antigo da Central). Não instale junto com o `flash-central` |
+| `VERSION` | **Fonte única da versão** dos plugins (valor vigente na `main`, público e estável) |
+| `core/eventos.json` | Contrato: eventos (início, prompt, parada, compactação, retomada, fim), destinos, timeouts, cabeçalhos e o mapa de cada cliente |
+| `core/gancho.ps1` | Gancho comum em PowerShell: normaliza o payload, lê as chaves do Cofre e faz os POSTs |
+| `core/skill/SKILL.md` | Skill única, genérica (o processo vem do servidor) |
+| `scripts/build.py` | Gera o que os clientes herdam do núcleo; `--check` confere sem escrever (roda no CI) |
 | `scripts/instalar_chaves.ps1` | Grava as duas chaves no Cofre do Windows |
+| `plugins/flash-central` | Adaptador do Claude Code (hooks gerados com `curl` e `user_config`, que funcionam em Windows, Mac e Linux) |
+| `plugins/flash-central-antigravity` | Adaptador do Antigravity (chama `scripts/gancho.ps1`, copiado do núcleo) |
+| `plugins/flash-central-legado` | Plano de volta (0.6.0, fora do núcleo). Não instale junto com o `flash-central` |
 
-Cada cliente tem o seu adaptador (manifesto, ganchos e script de entrada) e todos falam com os mesmos endpoints do A2A: `/mcp` (ferramentas) e `/hook` (eventos). Um cliente novo entra como uma pasta nova em `plugins/`, mapeando os eventos dele para os nomes do Claude Code (`SessionStart`, `UserPromptSubmit`, `Stop`, `SessionEnd`) e reaproveitando a skill `central`.
+**Não edite à mão** os `hooks.json`, a versão dos `plugin.json`, as skills e `scripts/{gancho.ps1,eventos.json,VERSION}` dos plugins: são gerados. Mude o núcleo e rode `python scripts/build.py`; o CI roda `python scripts/build.py --check` e falha se algo divergir.
+
+Todo envio ao A2A leva `X-Plugin-Versao` (lida do `VERSION`) e `X-Plugin-Cliente` (`claude-code`, `antigravity`...), para o servidor saber a versão de cada cliente e comparar com a vigente.
+
+### Acrescentar um cliente (ex.: OpenCode)
+1. Em `core/eventos.json`, nova entrada em `clientes`: `plugin` (pasta), `mapa` (evento do contrato para o nome do evento do cliente), `campos` (nomes do payload do cliente para os do contrato) e `lacunas` (eventos que o cliente não tem).
+2. Na pasta do plugin, o manifesto e a configuração de ganchos do cliente chamando `scripts/gancho.ps1 -Cliente <nome> -Evento <evento do cliente>`.
+3. Se o cliente espera outro formato de saída, uma opção nova em `Formatar-Saida` no `core/gancho.ps1`.
+4. Em `scripts/build.py`, incluir a pasta do cliente nos alvos gerados (`scripts/gancho.ps1`, `eventos.json`, `VERSION`, skill e versão do manifesto) e, se o cliente tiver arquivo de ganchos próprio, a função que o gera.
 
 ## Chaves
 
@@ -53,19 +66,21 @@ Atualizar: `claude plugin marketplace update flash` e `claude plugin update flas
 
 ## Ganchos
 
-| Evento (Claude Code) | Envio |
-|---|---|
-| `SessionStart` | `/hook` do A2A e `/hook/vinculo` (liga a sessão do app ao posto) |
-| `UserPromptSubmit` | `/hook` e `/hook/vinculo` |
-| `Stop` | `/hook` (ponto de controle) |
-| `PreCompact`, `SessionStart` (`compact`, `resume`) | `/hook` |
-| `SessionEnd` | `/hook`, com timeout de 1 s |
+O contrato (`core/eventos.json`) é a referência. Resumo do que cada cliente envia:
 
-Os ganchos de `SessionStart` e `UserPromptSubmit` também consultam o gateway da Central por mensagens novas do chat (com as duas chaves). Todos têm timeout curto: se o servidor não responder, a sessão segue normal.
+| Evento do contrato | Claude Code | Antigravity |
+|---|---|---|
+| início | `SessionStart` | `SessionStart` |
+| prompt | `UserPromptSubmit` | `PreInvocation` |
+| parada | `Stop` | `Stop` |
+| antes de compactar | `PreCompact` | sem evento |
+| retomada | `SessionStart` (`compact`, `resume`) | sem evento |
+| fim da sessão | `SessionEnd` (timeout de 1 s) | sem evento |
+| vínculo com a sessão do app | `/hook/vinculo` no início e no prompt | sem id da sessão do app |
 
-**Fim de sessão (0.7.2):** o `SessionEnd` avisa o A2A na hora. Uma aba de frente que sai sem encerrar vira **PERDIDA**, e a Central decide o destino dela.
+Início e prompt também consultam o gateway da Central por mensagens novas do chat (com as duas chaves). Todos os ganchos têm timeout curto: se o servidor não responder, a sessão segue normal.
 
-**Antigravity:** eventos mapeados `SessionStart`, `PreInvocation` (como `UserPromptSubmit`) e `Stop`. O Antigravity não tem evento de fim de sessão nem identificador da sessão do app, então esse plugin não envia `SessionEnd` nem o vínculo: a sessão perdida chega pelo silêncio do batimento.
+**Fim de sessão:** o `SessionEnd` avisa o A2A na hora. Uma aba de frente que sai sem encerrar vira **PERDIDA**, e a Central decide o destino dela. No Antigravity, que não tem esse evento, a sessão perdida chega pelo silêncio do batimento.
 
 ## Plano de volta
 

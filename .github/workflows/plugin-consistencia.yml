@@ -1,0 +1,17 @@
+name: plugin-consistencia
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  nucleo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ganchos, versões e skills conferem com o núcleo
+        run: python3 scripts/build.py --check
+      - name: JSON válido
+        run: |
+          find . -name '*.json' -not -path './.git/*' -print0 | xargs -0 -n1 python3 -c 'import json,sys; json.load(open(sys.argv[1],encoding="utf-8"))'
