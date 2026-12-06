@@ -1,5 +1,5 @@
 # Cópia local do Security Scans reutilizável de FlashEngenhariaOrg/.github (versão 32fce6b).
-# Fica no repositório porque o espelho pessoal (jonathanmiguel-flash) não enxerga o repositório
+# Fica no repositório porque o espelho pessoal não enxerga o repositório
 # privado .github da organização: com a chamada remota, o workflow falhava ao carregar lá e
 # gerava e-mail a cada push. Ao atualizar o scan central, atualizar esta cópia também.
 name: Security Scans (reusable)

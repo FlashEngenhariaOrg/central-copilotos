@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "a2a": {
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "./scripts/a2a_stdio_bridge.ps1"
+      ]
+    }
+  }
+}

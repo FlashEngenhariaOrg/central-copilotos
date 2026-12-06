@@ -1,0 +1,25 @@
+{
+  "flash-central-hooks": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/hook.ps1 -Evento SessionStart",
+        "timeout": 12
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/hook.ps1 -Evento PreInvocation",
+        "timeout": 10
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/hook.ps1 -Evento Stop",
+        "timeout": 6
+      }
+    ]
+  }
+}
