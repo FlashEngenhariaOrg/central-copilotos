@@ -313,7 +313,7 @@ function Save-Referencias([string[]]$Nomes) {
     if (Test-Path $arqEnv) {
         $antigas = @(Get-Content -LiteralPath $arqEnv | Where-Object { $_ -match '^[A-Z0-9_]+=cofre:' })
     }
-    $todas = New-Object System.Collections.Generic.SortedDictionary[string,string]
+    $todas = New-Object 'System.Collections.Generic.SortedDictionary[string,string]'
     foreach ($l in $antigas) { $n = $l.Split('=')[0]; $todas[$n] = $l }
     foreach ($n in $Nomes) { $todas[$n] = "$n=cofre:$Prefixo$n" }
     $linhas = @(
@@ -322,12 +322,14 @@ function Save-Referencias([string[]]$Nomes) {
     ) + @($todas.Values)
     [IO.File]::WriteAllLines($arqEnv, $linhas, (New-Object Text.UTF8Encoding($false)))
     try {
-        $acl = Get-Acl $dirFlash
+        # So a parte de acesso (o Get-Acl traz a auditoria, e regravar a auditoria pede privilegio de administrador).
+        $pasta = Get-Item -LiteralPath $dirFlash
+        $acl = $pasta.GetAccessControl('Access')
         $acl.SetAccessRuleProtection($true, $false)
         foreach ($r in @($acl.Access)) { [void]$acl.RemoveAccessRule($r) }
-        $eu = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+        $eu = [Security.Principal.WindowsIdentity]::GetCurrent().User
         $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($eu, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow')))
-        Set-Acl -Path $dirFlash -AclObject $acl
+        $pasta.SetAccessControl($acl)
     } catch { Write-Host '  - nao consegui restringir a permissao da pasta .flash (ela nao tem segredo).' -ForegroundColor Yellow }
     return $arqEnv
 }
