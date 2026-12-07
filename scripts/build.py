@@ -32,12 +32,34 @@ def cab_a2a(cliente):
     return {k: v.replace("{{versao}}", VERSAO).replace("{{cliente}}", cliente) for k, v in C["cabecalhos_a2a"].items()}
 
 
+# Gancho poliglota (#1509): o mesmo texto roda em sh (macOS e Linux), no Git Bash e no PowerShell (o shell do
+# Claude Code no Windows sem Git Bash). O sh lê até o `exit`; o PowerShell joga a 1ª linha fora (--% até o |)
+# e pula o bloco <# … #>. Cada lançador falha aberto para o curl.
+def comando_ajudante(m, url):
+    raiz = "${CLAUDE_PLUGIN_ROOT}/scripts"
+    return "\n".join([
+        "echo --% >/dev/null;: ' | out-null",
+        "<#'",
+        f'sh "{raiz}/lancar.sh" {m} {url}',
+        "exit 0",
+        "#>",
+        f'powershell -NoProfile -ExecutionPolicy Bypass -File "{raiz}/lancar.ps1" {m} {url}',
+        "exit 0",
+    ])
+
+
 def hooks_claude():
     cliente = "claude-code"
     saida = {}
     for logico, evento in C["clientes"][cliente]["mapa"].items():
         def_ = C["eventos"][logico]
         for e in envios(logico, cliente):
+            if e.get("ajudante"):
+                h = {"type": "command", "command": comando_ajudante(e["m"], C["destinos"][e["destino"]]),
+                     "timeout": e["timeout"]}
+                entrada = {"matcher": def_["matcher"], "hooks": [h]} if "matcher" in def_ else {"hooks": [h]}
+                saida.setdefault(evento, []).append(entrada)
+                continue
             args = ["-s", "-f", "-m", str(e["m"]), "-X", "POST", "-H", "Content-Type: application/json",
                     "-H", "X-Ator-Token: ${user_config.ator_token}"]
             if e["destino"] == "central":
@@ -90,6 +112,13 @@ for p in (cl, ag):
 alvos[f"{ag}/scripts/gancho.ps1"] = (RAIZ / "core/gancho.ps1").read_text(encoding="utf-8")
 alvos[f"{ag}/scripts/eventos.json"] = (RAIZ / "core/eventos.json").read_text(encoding="utf-8")
 alvos[f"{ag}/scripts/VERSION"] = VERSAO + "\n"
+# O lançador do ajudante (#1509): o Claude Code instala só a pasta do plugin, então vai tudo para scripts/.
+cargo = (RAIZ / "ajudante/Cargo.toml").read_text(encoding="utf-8")
+versao_ajudante = next(l.split('"')[1] for l in cargo.splitlines() if l.startswith("version"))
+for arq in ("lancar.sh", "lancar.ps1", "SHA256SUMS"):
+    alvos[f"{cl}/scripts/{arq}"] = (RAIZ / "ajudante" / arq).read_text(encoding="utf-8").replace("\r\n", "\n")
+alvos[f"{cl}/scripts/AJUDANTE_VERSAO"] = versao_ajudante + "\n"
+alvos[f"{cl}/scripts/VERSION"] = VERSAO + "\n"
 
 # Coerência do contrato.
 for nome, cli in C["clientes"].items():
