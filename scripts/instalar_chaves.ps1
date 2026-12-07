@@ -1,39 +1,97 @@
 <#
 .SYNOPSIS
-    Grava no Cofre do Windows as duas chaves dos plugins flash-central e flash-central-antigravity.
+    Instala as chaves da Flash no Cofre do Windows e configura os plugins da Central (script unico).
 
 .DESCRIPTION
-    Pede, com a entrada mascarada, a chave do ator da sua dupla e a chave dos copilotos, e grava cada
-    uma como credencial genérica do seu usuário do Windows (protegida pelo DPAPI):
-      flash/FLASH_ATOR_TOKEN
-      flash/MCP_API_KEY
-    Nada aparece na tela, em arquivo de texto ou na linha de comando. Rodar de novo troca os valores.
-    Quem entrega as chaves é a equipe de Dev e Automação. Não cole chave no chat do copiloto.
-    O plugin do Claude Code pede as mesmas chaves num formulário próprio; este script é o caminho do
-    plugin do Antigravity, que lê direto do Cofre.
+    Caminho normal (sem parametros): voce digita o usuario e a senha do app Flash, com a entrada
+    mascarada, e o script:
+      1. chama POST /minhas-credenciais da API com o seu login e o nome deste computador (a chave do
+         ator e desta maquina: rodar de novo aqui troca so a chave daqui, e as das suas outras maquinas
+         seguem valendo);
+      2. grava cada credencial no Cofre do Windows como flash/<NOME> (credencial generica do seu usuario
+         do Windows, protegida pelo DPAPI): FLASH_ATOR_TOKEN, MCP_API_KEY e o que mais for seu;
+      3. se voce quiser, grava o usuario e a senha do ERP (Protheus), que sao seus e nao passam pela API;
+      4. escreve %USERPROFILE%\.flash\flash.env so com as REFERENCIAS ao Cofre (nunca os valores);
+      5. configura o plugin flash-central do Claude Code com as duas chaves (o do Antigravity le do Cofre).
+    Nenhum segredo aparece na tela, em arquivo de texto ou na linha de comando. Nao cole senha nem chave
+    no chat do copiloto.
 
-.PARAMETER Conferir
-    Só informa se as credenciais existem no Cofre, sem mostrar valor (da chave da Central, só o id público).
+.PARAMETER Url
+    Endereco da API (padrao: o gateway publico).
+
+.PARAMETER Maquina
+    Nome desta maquina para a chave (padrao: o nome do computador). Letras, numeros, '.', '_' e '-'.
+
+.PARAMETER Revogar
+    Revoga a chave da maquina informada (ex.: um computador perdido ou trocado), com o seu login do app.
+    As chaves das outras maquinas seguem valendo. Nada e gravado no Cofre.
+
+.PARAMETER ColarChaves
+    Plano B: em vez do login, cola as duas chaves prontas (entregues pela equipe de Dev e Automacao).
 
 .PARAMETER ChaveCentral
     A chave da Central da dupla (card #1509): cifra a resposta da Central no cliente, para que nem quem
-    administra o banco a leia. É a MESMA em todas as máquinas da dupla e fica em flash/CHAVE_CENTRAL.
-    Na primeira máquina o script gera a chave (32 bytes aleatórios) e a copia para a área de transferência,
-    sem mostrar na tela: guarde no seu cofre de senhas. Nas outras máquinas, escolha colar e cole a mesma.
-    No fim mostra só o id público da chave (8 hex), para conferir que as máquinas usam a mesma.
+    administra o banco a leia. E a MESMA em todas as maquinas da dupla e fica em flash/CHAVE_CENTRAL.
+    Na primeira maquina o script gera a chave (32 bytes aleatorios) e a copia para a area de transferencia,
+    sem mostrar na tela: guarde no seu cofre de senhas. Nas outras maquinas, escolha colar e cole a mesma.
+    No fim mostra so o id publico da chave (8 hex), para conferir que as maquinas usam a mesma.
+
+.PARAMETER Conferir
+    So informa se as credenciais existem no Cofre, sem mostrar valor (da chave da Central, so o id publico).
+
+.PARAMETER SemProtheus
+    Nao pergunta nem grava o usuario e a senha do ERP.
+
+.PARAMETER SemPlugin
+    Nao mexe na configuracao do plugin flash-central do Claude Code.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\scripts\instalar_chaves.ps1
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\scripts\instalar_chaves.ps1 -ChaveCentral
+
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File .\scripts\instalar_chaves.ps1 -Revogar NOTEBOOK-ANTIGO
 #>
-[CmdletBinding()]
-param([switch]$Conferir, [switch]$ChaveCentral)
+[CmdletBinding(DefaultParameterSetName = 'Login')]
+param(
+    [Parameter(ParameterSetName = 'Login')]
+    [Parameter(ParameterSetName = 'Revogar')]
+    [string]$Url = 'https://api.flashengenharia.com.br/rpas-flash/1.0.0',
+
+    [Parameter(ParameterSetName = 'Login')]
+    [string]$Maquina = $env:COMPUTERNAME,
+
+    [Parameter(ParameterSetName = 'Revogar', Mandatory = $true)]
+    [string]$Revogar,
+
+    [Parameter(ParameterSetName = 'Colar', Mandatory = $true)]
+    [switch]$ColarChaves,
+
+    [Parameter(ParameterSetName = 'Central', Mandatory = $true)]
+    [switch]$ChaveCentral,
+
+    [Parameter(ParameterSetName = 'Conferir', Mandatory = $true)]
+    [switch]$Conferir,
+
+    [Parameter(ParameterSetName = 'Login')]
+    [switch]$SemProtheus,
+
+    [Parameter(ParameterSetName = 'Login')]
+    [Parameter(ParameterSetName = 'Colar')]
+    [switch]$SemPlugin
+)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
+$Prefixo = 'flash/'
+
+# ---------------------------------------------------------------------------
+# Cofre do Windows (advapi32): o segredo vai direto da memoria para o cofre.
+# ---------------------------------------------------------------------------
 if (-not ('FlashCofreChaves' -as [type])) {
     Add-Type -TypeDefinition @'
 using System;
@@ -85,6 +143,7 @@ public static class FlashCofreChaves {
         return true;
     }
 
+    // Grava (ou substitui) uma credencial generica do usuario atual, persistente entre logons.
     public static void Gravar(string alvo, string usuario, string segredo) {
         byte[] bytes = Encoding.Unicode.GetBytes(segredo);
         if (bytes.Length > 2560) throw new ArgumentException("Segredo grande demais para o cofre: " + alvo);
@@ -92,8 +151,8 @@ public static class FlashCofreChaves {
         try {
             Marshal.Copy(bytes, 0, blob, bytes.Length);
             CREDENTIAL c = new CREDENTIAL();
-            c.Type = 1;
-            c.Persist = 2;
+            c.Type = 1;            // CRED_TYPE_GENERIC
+            c.Persist = 2;         // CRED_PERSIST_LOCAL_MACHINE (deste usuario, nesta maquina)
             c.TargetName = alvo;
             c.UserName = usuario;
             c.Comment = "Flash (instalar_chaves.ps1)";
@@ -111,12 +170,37 @@ public static class FlashCofreChaves {
 '@
 }
 
-$Chaves = @(
-    @{ Nome = 'FLASH_ATOR_TOKEN'; Rotulo = 'Chave do ator da sua dupla' },
-    @{ Nome = 'MCP_API_KEY';      Rotulo = 'Chave dos copilotos' }
-)
+# ---------------------------------------------------------------------------
+# Utilitarios
+# ---------------------------------------------------------------------------
+function Read-Segredo([string]$Rotulo) {
+    $s = Read-Host -Prompt $Rotulo -AsSecureString
+    $p = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
+    try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($p) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($p) }
+}
 
-# O id público da chave da Central: os 8 primeiros hex do sha256 dos 32 bytes (o mesmo do ajudante).
+function Read-Texto([string]$Rotulo) {
+    do { $v = (Read-Host -Prompt $Rotulo).Trim() } while ([string]::IsNullOrEmpty($v))
+    return $v
+}
+
+function Save-NoCofre([string]$Nome, [string]$Valor) {
+    if ([string]::IsNullOrWhiteSpace($Valor)) { return $false }
+    [FlashCofreChaves]::Gravar($Prefixo + $Nome, $Nome, $Valor.Trim())
+    return $true
+}
+
+# O mesmo formato que a API aceita: maiusculo, 1 a 63 de letras, numeros, '.', '_' e '-'.
+function Get-NomeMaquina([string]$Nome) {
+    $n = ([string]$Nome).Trim()
+    if ($n -ieq 'legado') { return 'legado' }
+    $n = $n.ToUpperInvariant()
+    if ($n -cmatch '^[A-Z0-9][A-Z0-9._-]{0,62}$') { return $n }
+    return $null
+}
+
+# O id publico da chave da Central: os 8 primeiros hex do sha256 dos 32 bytes (o mesmo do ajudante).
 function Get-KidDaChave([byte[]]$Bytes) {
     $sha = [System.Security.Cryptography.SHA256]::Create()
     try { $h = $sha.ComputeHash($Bytes) } finally { $sha.Dispose() }
@@ -129,14 +213,136 @@ function Get-BytesDaChave([string]$Texto) {
     return ,$b
 }
 
-if ($Conferir) {
-    foreach ($c in $Chaves) {
-        $ok = [FlashCofreChaves]::Existe('flash/' + $c.Nome)
-        Write-Host ("  {0}: {1}" -f $c.Nome, $(if ($ok) { 'gravada' } else { 'AUSENTE' }))
+# POST JSON na API. Em erro, escreve a mensagem para a pessoa (nunca o corpo inteiro) e sai.
+function Invoke-Api([string]$Rota, [hashtable]$Corpo) {
+    $json = $Corpo | ConvertTo-Json -Compress
+    $bytes = [Text.Encoding]::UTF8.GetBytes($json)
+    $json = $null
+    try {
+        return Invoke-RestMethod -Method Post -Uri ($Url.TrimEnd('/') + $Rota) `
+            -ContentType 'application/json; charset=utf-8' -Body $bytes -TimeoutSec 60
+    } catch {
+        $codigo = $null; $detalhe = $null
+        $httpResp = $null
+        if ($_.Exception.PSObject.Properties['Response']) { $httpResp = $_.Exception.Response }
+        if ($httpResp) {
+            $codigo = [int]$httpResp.StatusCode
+            try {
+                $leitor = New-Object IO.StreamReader($httpResp.GetResponseStream())
+                $detalhe = [string](($leitor.ReadToEnd() | ConvertFrom-Json).detail)
+            } catch { }
+        }
+        $msg = switch ($codigo) {
+            401 { 'Usuario ou senha do app incorretos.' }
+            403 { if ($detalhe) { $detalhe } else { 'Sem acesso.' } }
+            422 { if ($detalhe) { $detalhe } else { 'Pedido incompleto.' } }
+            429 { 'Muitas tentativas. Espere uns minutos e rode de novo.' }
+            503 { 'O servico de credenciais esta indisponivel no servidor. Avise a equipe de Dev e Automacao.' }
+            default { if ($codigo) { "A API respondeu $codigo." } else { 'Nao consegui falar com a API (rede ou VPN?).' } }
+        }
+        Write-Host "Falhou: $msg" -ForegroundColor Red
+        exit 1
+    } finally {
+        for ($i = 0; $i -lt $bytes.Length; $i++) { $bytes[$i] = 0 }
     }
-    $central = [FlashCofreChaves]::Ler('flash/CHAVE_CENTRAL')
+}
+
+function Show-Maquinas($Lista) {
+    $itens = @($Lista)
+    if ($itens.Count -eq 0) { return }
+    Write-Host 'Suas maquinas com chave ativa:'
+    foreach ($m in $itens) {
+        if ($null -eq $m) { continue }
+        $uso = if ($m.ultimo_uso_em) { "ultimo uso $($m.ultimo_uso_em)" } else { 'sem uso registrado' }
+        Write-Host ("  - {0} ({1})" -f $m.maquina, $uso)
+    }
+}
+
+# ---------------------------------------------------------------------------
+# Plugin flash-central do Claude Code: as chaves ficam em ~/.claude/.credentials.json (pluginSecrets),
+# o mesmo lugar onde o formulario do plugin as grava no Windows. Mescla sem tocar no resto do arquivo.
+# ---------------------------------------------------------------------------
+function Set-PluginClaude([string]$AtorToken, [string]$McpKey) {
+    $dirClaude = Join-Path $env:USERPROFILE '.claude'
+    if (-not (Test-Path $dirClaude)) {
+        Write-Host '  - Claude Code nao encontrado neste usuario: plugin nao configurado.' -ForegroundColor Yellow
+        return
+    }
+    $arq = Join-Path $dirClaude '.credentials.json'
+    $temPlugin = Test-Path (Join-Path $dirClaude 'plugins\cache\flash\flash-central')
+    Add-Type -AssemblyName System.Web.Extensions
+    $js = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+    $js.MaxJsonLength = [int]::MaxValue
+    $dados = $null
+    if (Test-Path $arq) {
+        $texto = [IO.File]::ReadAllText($arq, [Text.Encoding]::UTF8)
+        if ($texto.Trim()) { $dados = $js.DeserializeObject($texto) }
+        $texto = $null
+    }
+    if ($null -eq $dados) { $dados = New-Object 'System.Collections.Generic.Dictionary[string,object]' }
+    if (-not $dados.ContainsKey('pluginSecrets') -or $null -eq $dados['pluginSecrets']) {
+        $dados['pluginSecrets'] = New-Object 'System.Collections.Generic.Dictionary[string,object]'
+    }
+    $segredos = $dados['pluginSecrets']
+    $chavePlugin = @($segredos.Keys | Where-Object { $_ -like 'flash-central@*' } | Select-Object -First 1)
+    $nomePlugin = if ($chavePlugin.Count -gt 0 -and $chavePlugin[0]) { $chavePlugin[0] } else { 'flash-central@flash' }
+    if (-not $segredos.ContainsKey($nomePlugin) -or $null -eq $segredos[$nomePlugin]) {
+        $segredos[$nomePlugin] = New-Object 'System.Collections.Generic.Dictionary[string,object]'
+    }
+    if ($AtorToken) { $segredos[$nomePlugin]['ator_token'] = $AtorToken }
+    if ($McpKey) { $segredos[$nomePlugin]['mcp_api_key'] = $McpKey }
+    $saida = $js.Serialize($dados)
+    $dados = $null
+    $tmp = "$arq.tmp-$PID"
+    [IO.File]::WriteAllText($tmp, $saida, (New-Object Text.UTF8Encoding($false)))
+    $saida = $null
+    if (Test-Path $arq) { [IO.File]::Replace($tmp, $arq, [NullString]::Value) } else { Move-Item -LiteralPath $tmp -Destination $arq }
+    if ($temPlugin) {
+        Write-Host "  - plugin flash-central configurado ($nomePlugin). Abra uma sessao nova do Claude Code para valer." -ForegroundColor Green
+    } else {
+        Write-Host '  - chaves do plugin flash-central gravadas; instale o plugin (marketplace FlashEngenhariaOrg/central-copilotos) e abra uma sessao nova.' -ForegroundColor Yellow
+    }
+}
+
+# Arquivo de referencias: diz ONDE esta cada segredo, nunca o valor.
+function Save-Referencias([string[]]$Nomes) {
+    $dirFlash = Join-Path $env:USERPROFILE '.flash'
+    if (-not (Test-Path $dirFlash)) { New-Item -ItemType Directory -Path $dirFlash | Out-Null }
+    $arqEnv = Join-Path $dirFlash 'flash.env'
+    $antigas = @()
+    if (Test-Path $arqEnv) {
+        $antigas = @(Get-Content -LiteralPath $arqEnv | Where-Object { $_ -match '^[A-Z0-9_]+=cofre:' })
+    }
+    $todas = New-Object System.Collections.Generic.SortedDictionary[string,string]
+    foreach ($l in $antigas) { $n = $l.Split('=')[0]; $todas[$n] = $l }
+    foreach ($n in $Nomes) { $todas[$n] = "$n=cofre:$Prefixo$n" }
+    $linhas = @(
+        '# Credenciais da Flash: so REFERENCIAS ao Cofre do Windows. Os valores ficam no cofre.',
+        "# Gerado por instalar_chaves.ps1 em $(Get-Date -Format 'yyyy-MM-dd HH:mm')."
+    ) + @($todas.Values)
+    [IO.File]::WriteAllLines($arqEnv, $linhas, (New-Object Text.UTF8Encoding($false)))
+    try {
+        $acl = Get-Acl $dirFlash
+        $acl.SetAccessRuleProtection($true, $false)
+        foreach ($r in @($acl.Access)) { [void]$acl.RemoveAccessRule($r) }
+        $eu = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($eu, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow')))
+        Set-Acl -Path $dirFlash -AclObject $acl
+    } catch { Write-Host '  - nao consegui restringir a permissao da pasta .flash (ela nao tem segredo).' -ForegroundColor Yellow }
+    return $arqEnv
+}
+
+# ---------------------------------------------------------------------------
+# -Conferir
+# ---------------------------------------------------------------------------
+if ($PSCmdlet.ParameterSetName -eq 'Conferir') {
+    foreach ($n in @('FLASH_ATOR_TOKEN', 'MCP_API_KEY')) {
+        $ok = [FlashCofreChaves]::Existe($Prefixo + $n)
+        Write-Host ("  {0}: {1}" -f $n, $(if ($ok) { 'gravada' } else { 'AUSENTE' }))
+    }
+    $central = [FlashCofreChaves]::Ler($Prefixo + 'CHAVE_CENTRAL')
     if ($null -eq $central) {
-        Write-Host '  CHAVE_CENTRAL: ausente (opcional; sem ela a resposta da Central não é cifrada)'
+        Write-Host '  CHAVE_CENTRAL: ausente (opcional; sem ela a resposta da Central nao e cifrada)'
     } else {
         $b = Get-BytesDaChave $central
         $central = $null
@@ -146,14 +352,17 @@ if ($Conferir) {
     return
 }
 
-if ($ChaveCentral) {
+# ---------------------------------------------------------------------------
+# -ChaveCentral
+# ---------------------------------------------------------------------------
+if ($PSCmdlet.ParameterSetName -eq 'Central') {
     Write-Host ''
     Write-Host 'Flash - chave da Central da dupla (a mesma em todas as maquinas)' -ForegroundColor Cyan
     Write-Host '  [G] gerar uma chave nova (primeira maquina da dupla)'
     Write-Host '  [C] colar a chave que a dupla ja tem (outra maquina)'
     $op = (Read-Host -Prompt 'G ou C').Trim().ToUpperInvariant()
     if ($op -eq 'G') {
-        if ([FlashCofreChaves]::Existe('flash/CHAVE_CENTRAL')) {
+        if ([FlashCofreChaves]::Existe($Prefixo + 'CHAVE_CENTRAL')) {
             $conf = Read-Host -Prompt 'Ja existe uma chave nesta maquina. Trocar por uma nova? As respostas cifradas com a antiga deixam de abrir (s/N)'
             if ($conf.Trim().ToLowerInvariant() -ne 's') { Write-Host 'Nada mudou.'; return }
         }
@@ -161,7 +370,7 @@ if ($ChaveCentral) {
         $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
         try { $rng.GetBytes($b) } finally { $rng.Dispose() }
         $valor = [Convert]::ToBase64String($b)
-        [FlashCofreChaves]::Gravar('flash/CHAVE_CENTRAL', 'CHAVE_CENTRAL', $valor)
+        [FlashCofreChaves]::Gravar($Prefixo + 'CHAVE_CENTRAL', 'CHAVE_CENTRAL', $valor)
         Set-Clipboard -Value $valor
         $valor = $null
         Write-Host ''
@@ -171,18 +380,15 @@ if ($ChaveCentral) {
         [void](Read-Host -Prompt 'Tecle Enter depois de guardar (a area de transferencia sera limpa)')
         Set-Clipboard -Value ' '
     } elseif ($op -eq 'C') {
-        $seguro = Read-Host -Prompt 'Chave da Central' -AsSecureString
-        $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($seguro)
+        $valor = Read-Segredo 'Chave da Central'
         try {
-            $valor = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
             $b = Get-BytesDaChave $valor
             if ($null -eq $b) {
                 Write-Host 'Chave invalida: precisa ser a mesma das outras maquinas (base64 de 32 bytes). Nada gravado.' -ForegroundColor Yellow
                 return
             }
-            [FlashCofreChaves]::Gravar('flash/CHAVE_CENTRAL', 'CHAVE_CENTRAL', $valor.Trim())
+            [FlashCofreChaves]::Gravar($Prefixo + 'CHAVE_CENTRAL', 'CHAVE_CENTRAL', $valor.Trim())
         } finally {
-            [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
             $valor = $null
         }
     } else {
@@ -193,26 +399,115 @@ if ($ChaveCentral) {
     return
 }
 
+# ---------------------------------------------------------------------------
+# -ColarChaves (plano B)
+# ---------------------------------------------------------------------------
+if ($PSCmdlet.ParameterSetName -eq 'Colar') {
+    Write-Host ''
+    Write-Host 'Flash - colar as chaves prontas no Cofre do Windows (plano B)' -ForegroundColor Cyan
+    Write-Host 'Nada do que voce colar aparece na tela.' -ForegroundColor DarkGray
+    Write-Host ''
+    $ator = Read-Segredo 'Chave do ator da sua dupla'
+    $mcp = Read-Segredo 'Chave dos copilotos'
+    $gravados = New-Object System.Collections.Generic.List[string]
+    if (Save-NoCofre 'FLASH_ATOR_TOKEN' $ator) { $gravados.Add('FLASH_ATOR_TOKEN') } else { Write-Host '  - FLASH_ATOR_TOKEN: vazia, nada gravado.' -ForegroundColor Yellow }
+    if (Save-NoCofre 'MCP_API_KEY' $mcp) { $gravados.Add('MCP_API_KEY') } else { Write-Host '  - MCP_API_KEY: vazia, nada gravado.' -ForegroundColor Yellow }
+    foreach ($n in $gravados) { Write-Host "  - $Prefixo${n}: gravada." -ForegroundColor Green }
+    if ($gravados.Count -gt 0) { [void](Save-Referencias $gravados.ToArray()) }
+    if (-not $SemPlugin -and $gravados.Count -gt 0) {
+        try { Set-PluginClaude ([string]$ator).Trim() ([string]$mcp).Trim() }
+        catch { Write-Host "  - nao consegui configurar o plugin flash-central: $($_.Exception.Message)" -ForegroundColor Yellow }
+    }
+    $ator = $null; $mcp = $null
+    [GC]::Collect()
+    Write-Host ''
+    Write-Host 'Pronto. Abra uma sessao nova do Claude Code ou reinicie o Antigravity.' -ForegroundColor Cyan
+    return
+}
+
+# ---------------------------------------------------------------------------
+# -Revogar <maquina>
+# ---------------------------------------------------------------------------
+if ($PSCmdlet.ParameterSetName -eq 'Revogar') {
+    $alvo = Get-NomeMaquina $Revogar
+    if (-not $alvo) { Write-Host 'Nome de maquina invalido (letras, numeros, ".", "_" e "-").' -ForegroundColor Red; exit 1 }
+    Write-Host ''
+    Write-Host "Flash - revogar a chave da maquina $alvo" -ForegroundColor Cyan
+    $usuarioApp = Read-Texto 'Usuario do app Flash'
+    $senhaApp = Read-Segredo 'Senha do app Flash'
+    try {
+        $resp = Invoke-Api '/minhas-credenciais/revogar' @{ username = $usuarioApp; password = $senhaApp; maquina = $alvo }
+    } finally { $senhaApp = $null }
+    Write-Host ''
+    Write-Host ([string]$resp.aviso) -ForegroundColor $(if ([int]$resp.revogadas -gt 0) { 'Green' } else { 'Yellow' })
+    Show-Maquinas $resp.maquinas
+    return
+}
+
+# ---------------------------------------------------------------------------
+# Caminho normal: login do app
+# ---------------------------------------------------------------------------
+$nomeMaquina = Get-NomeMaquina $Maquina
+if (-not $nomeMaquina) {
+    Write-Host 'O nome deste computador nao serve como nome de maquina. Rode de novo com -Maquina <NOME> (letras, numeros, ".", "_" e "-").' -ForegroundColor Red
+    exit 1
+}
+
 Write-Host ''
-Write-Host 'Flash - gravar as chaves dos plugins no Cofre do Windows' -ForegroundColor Cyan
-Write-Host 'Nada do que voce digitar aparece na tela.' -ForegroundColor DarkGray
+Write-Host 'Flash - instalar as suas chaves no Cofre do Windows' -ForegroundColor Cyan
+Write-Host "Maquina: $nomeMaquina (a chave do ator e desta maquina; as das suas outras maquinas seguem valendo)." -ForegroundColor DarkGray
+Write-Host 'Nada do que voce digitar aparece na tela. Nao cole senha no chat do copiloto.' -ForegroundColor DarkGray
 Write-Host ''
 
-foreach ($c in $Chaves) {
-    $seguro = Read-Host -Prompt $c.Rotulo -AsSecureString
-    $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($seguro)
-    try {
-        $valor = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
-        if ([string]::IsNullOrWhiteSpace($valor)) {
-            Write-Host ("  - {0}: vazia, nada gravado." -f $c.Nome) -ForegroundColor Yellow
-            continue
+$usuarioApp = Read-Texto 'Usuario do app Flash'
+$senhaApp = Read-Segredo 'Senha do app Flash'
+
+$usuarioErp = $null; $senhaErp = $null
+if (-not $SemProtheus) {
+    $querErp = Read-Host -Prompt 'Gravar tambem o usuario e a senha do ERP (Protheus) no Cofre? (s/N)'
+    if ($querErp.Trim() -match '^(s|sim)$') {
+        $mesmo = Read-Host -Prompt 'Sao os mesmos do app? (S/n)'
+        if ($mesmo.Trim() -match '^(n|nao)$') {
+            $usuarioErp = Read-Texto 'Usuario do ERP'
+            $senhaErp = Read-Segredo 'Senha do ERP'
+        } else {
+            $usuarioErp = $usuarioApp
+            $senhaErp = $senhaApp
         }
-        [FlashCofreChaves]::Gravar('flash/' + $c.Nome, $c.Nome, $valor.Trim())
-        Write-Host ("  - {0}: gravada." -f $c.Nome) -ForegroundColor Green
-    } finally {
-        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
-        $valor = $null
     }
 }
+
 Write-Host ''
-Write-Host 'Pronto. Reinicie o Antigravity para valer.' -ForegroundColor Cyan
+Write-Host 'Pedindo as suas chaves a API...' -ForegroundColor DarkGray
+try {
+    $resp = Invoke-Api '/minhas-credenciais' @{ username = $usuarioApp; password = $senhaApp; maquina = $nomeMaquina }
+} finally { $senhaApp = $null }
+
+$cred = $resp.credenciais
+$gravados = New-Object System.Collections.Generic.List[string]
+foreach ($p in $cred.PSObject.Properties) {
+    if (Save-NoCofre $p.Name ([string]$p.Value)) { $gravados.Add($p.Name) }
+}
+if ($usuarioErp -and $senhaErp) {
+    if (Save-NoCofre 'PROTHEUS_USER' $usuarioErp) { $gravados.Add('PROTHEUS_USER') }
+    if (Save-NoCofre 'PROTHEUS_PASS' $senhaErp) { $gravados.Add('PROTHEUS_PASS') }
+}
+$senhaErp = $null
+$arqEnv = Save-Referencias $gravados.ToArray()
+
+Write-Host ''
+Write-Host "Pronto, $($resp.ator_nome)! Gravado no Cofre do Windows:" -ForegroundColor Green
+foreach ($n in $gravados) { Write-Host "  - $Prefixo$n" }
+foreach ($a in @($resp.avisos)) { if ($a) { Write-Host "  ! $a" -ForegroundColor Yellow } }
+if ($resp.PSObject.Properties['maquinas']) { Show-Maquinas $resp.maquinas }
+
+if (-not $SemPlugin) {
+    try { Set-PluginClaude ([string]$cred.FLASH_ATOR_TOKEN) ([string]$cred.MCP_API_KEY) }
+    catch { Write-Host "  - nao consegui configurar o plugin flash-central: $($_.Exception.Message)" -ForegroundColor Yellow }
+}
+$cred = $null; $resp = $null
+[GC]::Collect()
+
+Write-Host ''
+Write-Host "Referencias em $arqEnv (sem valores)." -ForegroundColor DarkGray
+Write-Host 'Para trocar so a chave desta maquina, rode de novo. Para tirar uma maquina: -Revogar <NOME>.' -ForegroundColor DarkGray

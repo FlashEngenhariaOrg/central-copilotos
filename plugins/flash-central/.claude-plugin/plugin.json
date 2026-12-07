@@ -10,7 +10,7 @@
     "ator_token": {
       "type": "string",
       "title": "Chave do ator da sua dupla",
-      "description": "A chave de ator entregue à sua dupla pela equipe de Dev e Automação. Diz à Central quem você é. Fica guardada no cofre seguro do sistema.",
+      "description": "A chave de ator da sua dupla nesta máquina. No Windows, o script scripts/instalar_chaves.ps1 (login do app) a busca e preenche este campo sozinho. Diz à Central quem você é. Fica guardada no cofre seguro do sistema.",
       "sensitive": true,
       "required": true
     },
