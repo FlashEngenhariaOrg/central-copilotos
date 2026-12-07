@@ -5,19 +5,24 @@
 .DESCRIPTION
     Caminho normal (sem parametros): voce digita o usuario e a senha do app Flash, com a entrada
     mascarada, e o script:
-      1. chama POST /minhas-credenciais da API com o seu login e o nome deste computador (a chave do
-         ator e desta maquina: rodar de novo aqui troca so a chave daqui, e as das suas outras maquinas
-         seguem valendo);
-      2. grava cada credencial no Cofre do Windows como flash/<NOME> (credencial generica do seu usuario
+      1. chama POST /minhas-credenciais da API com o seu login: recebe as credenciais de servico e o
+         token do seu login no app;
+      2. com esse token, pede ao A2A a chave do ator DESTA maquina (rodar de novo aqui troca so a chave
+         daqui, e as das suas outras maquinas seguem valendo). Se o A2A ainda nao emitir a chave, ou a API
+         for de antes desta troca, a chave vem da propria API, como antes;
+      3. grava cada credencial no Cofre do Windows como flash/<NOME> (credencial generica do seu usuario
          do Windows, protegida pelo DPAPI): FLASH_ATOR_TOKEN, MCP_API_KEY e o que mais for seu;
-      3. se voce quiser, grava o usuario e a senha do ERP (Protheus), que sao seus e nao passam pela API;
-      4. escreve %USERPROFILE%\.flash\flash.env so com as REFERENCIAS ao Cofre (nunca os valores);
-      5. configura o plugin flash-central do Claude Code com as duas chaves (o do Antigravity le do Cofre).
+      4. se voce quiser, grava o usuario e a senha do ERP (Protheus), que sao seus e nao passam pela API;
+      5. escreve %USERPROFILE%\.flash\flash.env so com as REFERENCIAS ao Cofre (nunca os valores);
+      6. configura o plugin flash-central do Claude Code com as duas chaves (o do Antigravity le do Cofre).
     Nenhum segredo aparece na tela, em arquivo de texto ou na linha de comando. Nao cole senha nem chave
     no chat do copiloto.
 
 .PARAMETER Url
     Endereco da API (padrao: o gateway publico).
+
+.PARAMETER UrlA2A
+    Endereco do A2A, que emite e revoga a chave do ator com o token do seu login (padrao: o publico).
 
 .PARAMETER Maquina
     Nome desta maquina para a chave (padrao: o nome do computador). Letras, numeros, '.', '_' e '-'.
@@ -59,6 +64,10 @@ param(
     [Parameter(ParameterSetName = 'Login')]
     [Parameter(ParameterSetName = 'Revogar')]
     [string]$Url = 'https://api.flashengenharia.com.br/rpas-flash/1.0.0',
+
+    [Parameter(ParameterSetName = 'Login')]
+    [Parameter(ParameterSetName = 'Revogar')]
+    [string]$UrlA2A = 'https://a2a.flashengenharia.com.br',
 
     [Parameter(ParameterSetName = 'Login')]
     [string]$Maquina = $env:COMPUTERNAME,
@@ -245,6 +254,49 @@ function Invoke-Api([string]$Rota, [hashtable]$Corpo) {
     } finally {
         for ($i = 0; $i -lt $bytes.Length; $i++) { $bytes[$i] = 0 }
     }
+}
+
+# POST JSON no A2A com o token do login do app. Nunca sai do script: devolve Ok, ou o motivo e se da para
+# voltar ao caminho antigo (Recuar: A2A ainda sem a rota, sem conferir o login ou fora do ar).
+function Invoke-A2A([string]$Rota, [string]$Token, [hashtable]$Corpo) {
+    $json = $Corpo | ConvertTo-Json -Compress
+    $bytes = [Text.Encoding]::UTF8.GetBytes($json)
+    $json = $null
+    try {
+        $r = Invoke-RestMethod -Method Post -Uri ($UrlA2A.TrimEnd('/') + $Rota) `
+            -Headers @{ Authorization = "Bearer $Token" } `
+            -ContentType 'application/json; charset=utf-8' -Body $bytes -TimeoutSec 60
+        return @{ Ok = $true; Resp = $r }
+    } catch {
+        $codigo = $null; $cod = $null; $detalhe = $null
+        $httpResp = $null
+        if ($_.Exception.PSObject.Properties['Response']) { $httpResp = $_.Exception.Response }
+        if ($httpResp) {
+            $codigo = [int]$httpResp.StatusCode
+            try {
+                $leitor = New-Object IO.StreamReader($httpResp.GetResponseStream())
+                $j = $leitor.ReadToEnd() | ConvertFrom-Json
+                $cod = [string]$j.codigo
+                $detalhe = [string]$j.detail
+            } catch { }
+        }
+        # 404 sem o codigo do A2A = rota ainda nao publicada; 401 = o A2A nao reconheceu o login (segredo
+        # ainda nao configurado); 409 = casa dos atores ainda na Central; 5xx ou sem resposta = fora do ar.
+        $recuar = ($null -eq $codigo) -or ($codigo -ge 500) -or ($codigo -eq 401) -or ($codigo -eq 409) -or `
+            ($codigo -eq 404 -and $cod -ne 'SEM_ATOR')
+        return @{ Ok = $false; Recuar = $recuar; Codigo = $codigo; Detalhe = $detalhe }
+    } finally {
+        for ($i = 0; $i -lt $bytes.Length; $i++) { $bytes[$i] = 0 }
+    }
+}
+
+function Stop-ComErroDoA2A($Falha) {
+    $msg = switch ($Falha.Codigo) {
+        429 { 'Muitas tentativas. Espere uns minutos e rode de novo.' }
+        default { if ($Falha.Detalhe) { $Falha.Detalhe } else { "O A2A respondeu $($Falha.Codigo)." } }
+    }
+    Write-Host "Falhou: $msg" -ForegroundColor Red
+    exit 1
 }
 
 function Show-Maquinas($Lista) {
@@ -437,9 +489,28 @@ if ($PSCmdlet.ParameterSetName -eq 'Revogar') {
     Write-Host "Flash - revogar a chave da maquina $alvo" -ForegroundColor Cyan
     $usuarioApp = Read-Texto 'Usuario do app Flash'
     $senhaApp = Read-Segredo 'Senha do app Flash'
+    $resp = $null
     try {
-        $resp = Invoke-Api '/minhas-credenciais/revogar' @{ username = $usuarioApp; password = $senhaApp; maquina = $alvo }
-    } finally { $senhaApp = $null }
+        # O token do login vem da API sem tocar na chave do ator (chave_ator = false). Uma API de antes desta
+        # troca ignora o campo e troca a chave da maquina alvo: a revogacao logo abaixo tira essa tambem.
+        $login = Invoke-Api '/minhas-credenciais' @{ username = $usuarioApp; password = $senhaApp; maquina = $alvo; chave_ator = $false }
+        $token = if ($login.PSObject.Properties['access_token']) { [string]$login.access_token } else { $null }
+        $login = $null
+        if ($token) {
+            $a = Invoke-A2A '/minhas-credenciais/revogar' $token @{ maquina = $alvo }
+            $token = $null
+            if ($a.Ok) {
+                $resp = $a.Resp
+                $aviso = if ([int]$resp.revogadas -gt 0) { 'A chave desta maquina foi revogada. As das outras maquinas seguem valendo.' } else { 'Esta maquina nao tinha chave ativa: nada mudou.' }
+                $resp | Add-Member -NotePropertyName aviso -NotePropertyValue $aviso -Force
+            } elseif (-not $a.Recuar) {
+                Stop-ComErroDoA2A $a
+            }
+        }
+        if ($null -eq $resp) {
+            $resp = Invoke-Api '/minhas-credenciais/revogar' @{ username = $usuarioApp; password = $senhaApp; maquina = $alvo }
+        }
+    } finally { $senhaApp = $null; $token = $null }
     Write-Host ''
     Write-Host ([string]$resp.aviso) -ForegroundColor $(if ([int]$resp.revogadas -gt 0) { 'Green' } else { 'Yellow' })
     Show-Maquinas $resp.maquinas
@@ -481,14 +552,37 @@ if (-not $SemProtheus) {
 
 Write-Host ''
 Write-Host 'Pedindo as suas chaves a API...' -ForegroundColor DarkGray
+$valores = [ordered]@{}
+$maquinas = $null
 try {
-    $resp = Invoke-Api '/minhas-credenciais' @{ username = $usuarioApp; password = $senhaApp; maquina = $nomeMaquina }
-} finally { $senhaApp = $null }
+    # Sem a chave do ator (chave_ator = false): a API devolve as credenciais de servico e o token do login,
+    # e a chave desta maquina vem do A2A. Uma API de antes desta troca ignora o campo e ja traz a chave
+    # desta maquina, como sempre.
+    $resp = Invoke-Api '/minhas-credenciais' @{ username = $usuarioApp; password = $senhaApp; maquina = $nomeMaquina; chave_ator = $false }
+    $token = if ($resp.PSObject.Properties['access_token']) { [string]$resp.access_token } else { $null }
+    $resp.PSObject.Properties.Remove('access_token')
+    if ($token) {
+        Write-Host 'Pedindo a chave desta maquina ao A2A...' -ForegroundColor DarkGray
+        $a = Invoke-A2A '/minhas-credenciais' $token @{ maquina = $nomeMaquina }
+        $token = $null
+        if ($a.Ok) {
+            $valores['FLASH_ATOR_TOKEN'] = [string]$a.Resp.FLASH_ATOR_TOKEN
+            $maquinas = $a.Resp.maquinas
+            $a = $null
+        } elseif ($a.Recuar) {
+            Write-Host '  - o A2A ainda nao emite a chave por aqui: pedindo pela API, como antes.' -ForegroundColor DarkGray
+            $resp = Invoke-Api '/minhas-credenciais' @{ username = $usuarioApp; password = $senhaApp; maquina = $nomeMaquina }
+        } else {
+            Stop-ComErroDoA2A $a
+        }
+    }
+} finally { $senhaApp = $null; $token = $null }
 
-$cred = $resp.credenciais
+foreach ($p in $resp.credenciais.PSObject.Properties) { $valores[$p.Name] = [string]$p.Value }
+if ($null -eq $maquinas -and $resp.PSObject.Properties['maquinas']) { $maquinas = $resp.maquinas }
 $gravados = New-Object System.Collections.Generic.List[string]
-foreach ($p in $cred.PSObject.Properties) {
-    if (Save-NoCofre $p.Name ([string]$p.Value)) { $gravados.Add($p.Name) }
+foreach ($n in @($valores.Keys)) {
+    if (Save-NoCofre $n $valores[$n]) { $gravados.Add($n) }
 }
 if ($usuarioErp -and $senhaErp) {
     if (Save-NoCofre 'PROTHEUS_USER' $usuarioErp) { $gravados.Add('PROTHEUS_USER') }
@@ -501,13 +595,13 @@ Write-Host ''
 Write-Host "Pronto, $($resp.ator_nome)! Gravado no Cofre do Windows:" -ForegroundColor Green
 foreach ($n in $gravados) { Write-Host "  - $Prefixo$n" }
 foreach ($a in @($resp.avisos)) { if ($a) { Write-Host "  ! $a" -ForegroundColor Yellow } }
-if ($resp.PSObject.Properties['maquinas']) { Show-Maquinas $resp.maquinas }
+if ($null -ne $maquinas) { Show-Maquinas $maquinas }
 
 if (-not $SemPlugin) {
-    try { Set-PluginClaude ([string]$cred.FLASH_ATOR_TOKEN) ([string]$cred.MCP_API_KEY) }
+    try { Set-PluginClaude ([string]$valores['FLASH_ATOR_TOKEN']) ([string]$valores['MCP_API_KEY']) }
     catch { Write-Host "  - nao consegui configurar o plugin flash-central: $($_.Exception.Message)" -ForegroundColor Yellow }
 }
-$cred = $null; $resp = $null
+$valores = $null; $resp = $null
 [GC]::Collect()
 
 Write-Host ''
