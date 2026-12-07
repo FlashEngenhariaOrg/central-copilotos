@@ -44,7 +44,7 @@
               "-H",
               "X-Ator-Token: ${user_config.ator_token}",
               "-H",
-              "X-Plugin-Versao: 0.7.2",
+              "X-Plugin-Versao: 0.8.0",
               "-H",
               "X-Plugin-Cliente: claude-code",
               "--variable",
@@ -65,26 +65,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "curl",
-            "args": [
-              "-s",
-              "-f",
-              "-m",
-              "8",
-              "-X",
-              "POST",
-              "-H",
-              "Content-Type: application/json",
-              "-H",
-              "X-Ator-Token: ${user_config.ator_token}",
-              "-H",
-              "X-Plugin-Versao: 0.7.2",
-              "-H",
-              "X-Plugin-Cliente: claude-code",
-              "--data-binary",
-              "@-",
-              "https://a2a.flashengenharia.com.br/hook"
-            ],
+            "command": "echo --% >/dev/null;: ' | out-null\n<#'\nsh \"${CLAUDE_PLUGIN_ROOT}/scripts/lancar.sh\" 8 https://a2a.flashengenharia.com.br/hook\nexit 0\n#>\npowershell -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/lancar.ps1\" 8 https://a2a.flashengenharia.com.br/hook\nexit 0",
             "timeout": 10
           }
         ]
@@ -121,26 +102,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "curl",
-            "args": [
-              "-s",
-              "-f",
-              "-m",
-              "4",
-              "-X",
-              "POST",
-              "-H",
-              "Content-Type: application/json",
-              "-H",
-              "X-Ator-Token: ${user_config.ator_token}",
-              "-H",
-              "X-Plugin-Versao: 0.7.2",
-              "-H",
-              "X-Plugin-Cliente: claude-code",
-              "--data-binary",
-              "@-",
-              "https://a2a.flashengenharia.com.br/hook"
-            ],
+            "command": "echo --% >/dev/null;: ' | out-null\n<#'\nsh \"${CLAUDE_PLUGIN_ROOT}/scripts/lancar.sh\" 4 https://a2a.flashengenharia.com.br/hook\nexit 0\n#>\npowershell -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/lancar.ps1\" 4 https://a2a.flashengenharia.com.br/hook\nexit 0",
             "timeout": 5
           }
         ]
@@ -162,7 +124,7 @@
               "-H",
               "X-Ator-Token: ${user_config.ator_token}",
               "-H",
-              "X-Plugin-Versao: 0.7.2",
+              "X-Plugin-Versao: 0.8.0",
               "-H",
               "X-Plugin-Cliente: claude-code",
               "--variable",
@@ -184,26 +146,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "curl",
-            "args": [
-              "-s",
-              "-f",
-              "-m",
-              "3",
-              "-X",
-              "POST",
-              "-H",
-              "Content-Type: application/json",
-              "-H",
-              "X-Ator-Token: ${user_config.ator_token}",
-              "-H",
-              "X-Plugin-Versao: 0.7.2",
-              "-H",
-              "X-Plugin-Cliente: claude-code",
-              "--data-binary",
-              "@-",
-              "https://a2a.flashengenharia.com.br/hook"
-            ],
+            "command": "echo --% >/dev/null;: ' | out-null\n<#'\nsh \"${CLAUDE_PLUGIN_ROOT}/scripts/lancar.sh\" 3 https://a2a.flashengenharia.com.br/hook\nexit 0\n#>\npowershell -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/lancar.ps1\" 3 https://a2a.flashengenharia.com.br/hook\nexit 0",
             "timeout": 4
           }
         ]
@@ -214,26 +157,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "curl",
-            "args": [
-              "-s",
-              "-f",
-              "-m",
-              "8",
-              "-X",
-              "POST",
-              "-H",
-              "Content-Type: application/json",
-              "-H",
-              "X-Ator-Token: ${user_config.ator_token}",
-              "-H",
-              "X-Plugin-Versao: 0.7.2",
-              "-H",
-              "X-Plugin-Cliente: claude-code",
-              "--data-binary",
-              "@-",
-              "https://a2a.flashengenharia.com.br/hook"
-            ],
+            "command": "echo --% >/dev/null;: ' | out-null\n<#'\nsh \"${CLAUDE_PLUGIN_ROOT}/scripts/lancar.sh\" 8 https://a2a.flashengenharia.com.br/hook\nexit 0\n#>\npowershell -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/lancar.ps1\" 8 https://a2a.flashengenharia.com.br/hook\nexit 0",
             "timeout": 10
           }
         ]
@@ -257,7 +181,7 @@
               "-H",
               "X-Ator-Token: ${user_config.ator_token}",
               "-H",
-              "X-Plugin-Versao: 0.7.2",
+              "X-Plugin-Versao: 0.8.0",
               "-H",
               "X-Plugin-Cliente: claude-code",
               "--data-binary",

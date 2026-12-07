@@ -12,35 +12,100 @@
     "inicio": {
       "nome": "SessionStart",
       "envios": [
-        {"destino": "central", "m": 8, "timeout": 10, "chave_central": true},
-        {"destino": "a2a", "m": 6, "timeout": 8, "so_clientes": ["antigravity"]},
-        {"destino": "vinculo", "m": 3, "timeout": 4, "assincrono": true, "so_clientes": ["claude-code"]}
+        {
+          "destino": "central",
+          "m": 8,
+          "timeout": 10,
+          "chave_central": true
+        },
+        {
+          "destino": "a2a",
+          "m": 6,
+          "timeout": 8,
+          "so_clientes": [
+            "antigravity"
+          ]
+        },
+        {
+          "destino": "vinculo",
+          "m": 3,
+          "timeout": 4,
+          "assincrono": true,
+          "so_clientes": [
+            "claude-code"
+          ]
+        }
       ]
     },
     "prompt": {
       "nome": "UserPromptSubmit",
       "envios": [
-        {"destino": "central", "m": 6, "timeout": 8, "chave_central": true},
-        {"destino": "a2a", "m": 4, "timeout": 5},
-        {"destino": "vinculo", "m": 3, "timeout": 4, "assincrono": true, "so_clientes": ["claude-code"]}
+        {
+          "destino": "central",
+          "m": 6,
+          "timeout": 8,
+          "chave_central": true
+        },
+        {
+          "destino": "a2a",
+          "m": 4,
+          "timeout": 5,
+          "ajudante": true
+        },
+        {
+          "destino": "vinculo",
+          "m": 3,
+          "timeout": 4,
+          "assincrono": true,
+          "so_clientes": [
+            "claude-code"
+          ]
+        }
       ]
     },
     "parada": {
       "nome": "Stop",
-      "envios": [{"destino": "a2a", "m": 3, "timeout": 4}]
+      "envios": [
+        {
+          "destino": "a2a",
+          "m": 3,
+          "timeout": 4,
+          "ajudante": true
+        }
+      ]
     },
     "compactacao_antes": {
       "nome": "PreCompact",
-      "envios": [{"destino": "a2a", "m": 8, "timeout": 10}]
+      "envios": [
+        {
+          "destino": "a2a",
+          "m": 8,
+          "timeout": 10,
+          "ajudante": true
+        }
+      ]
     },
     "retomada": {
       "nome": "SessionStart",
       "matcher": "compact|resume",
-      "envios": [{"destino": "a2a", "m": 8, "timeout": 10}]
+      "envios": [
+        {
+          "destino": "a2a",
+          "m": 8,
+          "timeout": 10,
+          "ajudante": true
+        }
+      ]
     },
     "fim": {
       "nome": "SessionEnd",
-      "envios": [{"destino": "a2a", "m": 1, "timeout": 2}]
+      "envios": [
+        {
+          "destino": "a2a",
+          "m": 1,
+          "timeout": 2
+        }
+      ]
     }
   },
   "clientes": {
@@ -67,7 +132,12 @@
         "lastUserInput": "prompt",
         "transcriptPath": "transcript_path"
       },
-      "lacunas": ["fim", "retomada", "compactacao_antes", "vinculo"]
+      "lacunas": [
+        "fim",
+        "retomada",
+        "compactacao_antes",
+        "vinculo"
+      ]
     }
   }
 }
