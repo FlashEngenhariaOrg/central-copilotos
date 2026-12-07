@@ -9,7 +9,8 @@
 #   em claro), que o A2A aceita na transição: o acordar nunca quebra. Sem o binário, baixa do release
 #   em segundo plano (o gancho tem timeout curto) e usa o caminho antigo desta vez.
 # * As falhas vão para $CLAUDE_PLUGIN_DATA/flash-gancho.log (sem chave, sem corpo).
-# * A chave do ator vem de CLAUDE_PLUGIN_OPTION_ATOR_TOKEN (o campo sensível do plugin).
+# * A chave do ator vem de CLAUDE_PLUGIN_OPTION_ATOR_TOKEN (o campo sensível do plugin); no Git Bash,
+#   sem ela, o lancar.ps1 assume e lê a chave no Cofre.
 
 RAIZ="$(cd "$(dirname "$0")" && pwd)"
 DADOS="${CLAUDE_PLUGIN_DATA:-${HOME:-/tmp}/.flash-central}"
@@ -56,7 +57,16 @@ URL="$2"
 ENTRADA="$(mktemp 2>/dev/null || echo "$DADOS/entrada.$$")"
 trap 'rm -f "$ENTRADA"' EXIT
 cat >"$ENTRADA"
-[ -n "$CLAUDE_PLUGIN_OPTION_ATOR_TOKEN" ] || registrar "CLAUDE_PLUGIN_OPTION_ATOR_TOKEN ausente"
+if [ -z "$CLAUDE_PLUGIN_OPTION_ATOR_TOKEN" ]; then
+    case "$NOME" in
+        *.exe)
+            # Git Bash no Windows: o lançador PowerShell lê a chave do ator no Cofre (flash/FLASH_ATOR_TOKEN).
+            registrar "CLAUDE_PLUGIN_OPTION_ATOR_TOKEN ausente: lancar.ps1 (Cofre)"
+            powershell -NoProfile -ExecutionPolicy Bypass -File "$RAIZ/lancar.ps1" "$SEGUNDOS" "$URL" <"$ENTRADA"
+            exit 0 ;;
+        *) registrar "CLAUDE_PLUGIN_OPTION_ATOR_TOKEN ausente" ;;
+    esac
+fi
 
 caminho_antigo() {
     curl -s -f -m "$SEGUNDOS" -X POST -H "Content-Type: application/json" \
