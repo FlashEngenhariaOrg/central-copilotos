@@ -20,6 +20,13 @@
       "description": "A chave do gateway da Central é a mesma para todas as duplas. Desde a 0.7.0 só o aviso de mensagens novas do chat a usa. Fica guardada no cofre seguro do sistema.",
       "sensitive": true,
       "required": true
+    },
+    "chave_central": {
+      "type": "string",
+      "title": "Chave da Central (opcional)",
+      "description": "A chave da sua dupla que cifra a resposta da Central no seu computador (card #1509): nem quem administra o banco a lê. É a mesma em todas as suas máquinas; gere na primeira com scripts/instalar_chaves.ps1 -ChaveCentral e guarde no seu cofre de senhas. No Windows o Cofre já basta e este campo pode ficar vazio. Fica guardada no cofre seguro do sistema.",
+      "sensitive": true,
+      "required": false
     }
   }
 }

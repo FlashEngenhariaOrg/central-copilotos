@@ -1,0 +1,91 @@
+name: ajudante
+# O ajudante dos ganchos (flash-gancho, card #1509): cifra a resposta da Central antes do POST e decifra na
+# retomada. Este repositório é público: os binários saem só daqui (nunca commitados à mão), publicados no
+# release `ajudante-v<versão>` com o SHA256SUMS ao lado. O lançador do gancho confere o hash antes de rodar.
+on:
+  pull_request:
+    paths: ['ajudante/**', '.github/workflows/ajudante.yml']
+  push:
+    branches: [main]
+    paths: ['ajudante/**', '.github/workflows/ajudante.yml']
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: 'Publicar o release ajudante-v<versão do Cargo.toml> com os binários e o SHA256SUMS'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: ajudante
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Toolchain
+        run: rustup toolchain install stable --profile minimal -c rustfmt,clippy && rustup default stable
+      - name: cargo fmt
+        run: cargo fmt --check
+      - name: cargo clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: cargo test
+        run: cargo test --locked
+
+  binarios:
+    needs: testes
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { os: windows-latest, alvo: x86_64-pc-windows-msvc, nome: flash-gancho-windows-x86_64.exe }
+          - { os: macos-latest, alvo: aarch64-apple-darwin, nome: flash-gancho-macos-aarch64 }
+          - { os: macos-latest, alvo: x86_64-apple-darwin, nome: flash-gancho-macos-x86_64 }
+          - { os: ubuntu-latest, alvo: x86_64-unknown-linux-musl, nome: flash-gancho-linux-x86_64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Toolchain
+        shell: bash
+        run: rustup toolchain install stable --profile minimal -t ${{ matrix.alvo }} && rustup default stable
+      - name: musl
+        if: contains(matrix.alvo, 'musl')
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: cargo build --release
+        shell: bash
+        run: |
+          cargo build --release --locked --target ${{ matrix.alvo }}
+          ext=""; case "${{ matrix.alvo }}" in *windows*) ext=".exe";; esac
+          mkdir -p ../saida
+          cp "target/${{ matrix.alvo }}/release/flash-gancho${ext}" "../saida/${{ matrix.nome }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ matrix.nome }}
+          path: saida/${{ matrix.nome }}
+          if-no-files-found: error
+
+  publicar:
+    needs: binarios
+    if: github.event_name == 'workflow_dispatch' && inputs.publicar && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          path: ajudante/saida
+          merge-multiple: true
+      - name: SHA256SUMS e release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          versao=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          cd saida
+          sha256sum flash-gancho-* > SHA256SUMS
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+          gh release create "ajudante-v${versao}" flash-gancho-* SHA256SUMS \
+            --title "flash-gancho ${versao}" \
+            --notes "Binários do ajudante dos ganchos (card #1509), gerados pelo CI deste repositório. Confira com o SHA256SUMS; o lançador do plugin confere sozinho contra ajudante/SHA256SUMS da main."
