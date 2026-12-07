@@ -13,7 +13,8 @@ Este repositório é público de propósito. **Não há segredo aqui**: só ende
 | `core/gancho.ps1` | Gancho comum em PowerShell: normaliza o payload, lê as chaves do Cofre e faz os POSTs |
 | `core/skill/SKILL.md` | Skill única, genérica (o processo vem do servidor) |
 | `scripts/build.py` | Gera o que os clientes herdam do núcleo; `--check` confere sem escrever (roda no CI) |
-| `scripts/instalar_chaves.ps1` | Grava as duas chaves no Cofre do Windows |
+| `scripts/instalar_chaves.ps1` | Grava as duas chaves no Cofre do Windows (e, com `-ChaveCentral`, a chave da Central da dupla) |
+| `ajudante/` | O `flash-gancho`, que cifra a resposta da Central antes do POST e decifra na retomada. Os binários saem só do CI (`ajudante.yml`) |
 | `plugins/flash-central` | Adaptador do Claude Code (hooks gerados com `curl` e `user_config`, que funcionam em Windows, Mac e Linux) |
 | `plugins/flash-central-antigravity` | Adaptador do Antigravity (chama `scripts/gancho.ps1`, copiado do núcleo) |
 | `plugins/flash-central-legado` | Plano de volta (0.6.0, fora do núcleo). Não instale junto com o `flash-central` |
@@ -41,6 +42,25 @@ powershell -ExecutionPolicy Bypass -File .\scripts\instalar_chaves.ps1
 ```
 
 O script pede cada chave com a entrada mascarada e grava `flash/FLASH_ATOR_TOKEN` e `flash/MCP_API_KEY`. Nada vai para arquivo ou linha de comando. `-Conferir` só diz se as duas existem. Nunca cole chave no chat do copiloto.
+
+### Chave da Central (cifra da conversa, card #1509)
+
+A resposta da Central é cifrada **no seu computador**, antes de ir ao A2A. O servidor guarda só o texto cifrado, então nem quem administra o banco lê a conversa da Central. A passagem, os pontos das frentes, o diário, os cards e as decisões continuam em claro: são o estado do trabalho que a empresa enxerga.
+
+- A chave é da **dupla**, a mesma em todas as suas máquinas. Ela nunca vai para o servidor, para o chat, para card nem para log.
+- **Primeira máquina:** `powershell -ExecutionPolicy Bypass -File .\scripts\instalar_chaves.ps1 -ChaveCentral`, opção **G**.
+  - O script gera a chave, grava em `flash/CHAVE_CENTRAL` no Cofre e a copia para a área de transferência, sem mostrar na tela.
+  - Cole a chave no seu cofre de senhas e tecle Enter: a área de transferência é limpa.
+- **Outra máquina:** o mesmo comando, opção **C**, e cole a chave do seu cofre de senhas.
+- **Mac ou Linux:** cole a chave no campo **Chave da Central** do plugin (`/plugin configure flash-central@flash`). O Claude Code a guarda no cofre do sistema e a entrega ao gancho por variável de ambiente, nunca na linha de comando.
+- Para conferir: `-Conferir` mostra só o **id público** da chave (8 hex). As máquinas da dupla precisam mostrar o mesmo id.
+- **Sem a chave**, a Central acorda com o diário, o plano e o quadro, e no lugar da última resposta aparece um aviso. Uma chave perdida leva só essas respostas, que valem no máximo 7 dias.
+
+Quem cifra e decifra é o **ajudante** `flash-gancho` (`ajudante/`, em Rust). Ele faz o POST do gancho como o `curl` fazia:
+- no `Stop`, acrescenta a resposta cifrada (XChaCha20-Poly1305; o envelope `a2a1` leva o id da chave e a sessão de origem, que entra no AAD);
+- na retomada, troca as marcas `[[a2a1.…]]` pelo texto.
+
+Os binários (Windows, macOS e Linux) saem **só do CI deste repositório** (`.github/workflows/ajudante.yml`), publicados no release `ajudante-v<versão>` com o `SHA256SUMS` ao lado. Ninguém commita binário à mão, e o lançador do gancho confere o hash antes de rodar.
 
 ## Instalar no Claude Code
 

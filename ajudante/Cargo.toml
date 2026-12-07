@@ -1,0 +1,26 @@
+[package]
+name = "flash-gancho"
+version = "0.1.0"
+edition = "2021"
+description = "Ajudante dos ganchos do flash-central: cifra a resposta da Central antes do POST e decifra na retomada (card #1509)."
+license = "UNLICENSED"
+publish = false
+
+[dependencies]
+# XChaCha20-Poly1305 (nonce de 24 bytes, aleatório) com o gerador do sistema operacional.
+chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc", "getrandom"] }
+sha2 = "0.10"
+base64 = "0.22"
+serde_json = "1"
+# HTTP com TLS em Rust puro (rustls): um binário só, sem OpenSSL.
+ureq = { version = "2", default-features = false, features = ["tls"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
