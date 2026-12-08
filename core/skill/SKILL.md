@@ -41,7 +41,8 @@ Os ganchos do plugin avisam o A2A do começo, de cada mensagem, do fim de cada t
 | `card_assumir`, `card_transferir` | `item_atribuir` |
 | `card_comentar` | `comentario_criar` |
 | `card_ligar` | `ligacao_criar`, `ligacao_remover` |
-| `card_anexo` | `anexo_enviar` |
+| `card_anexo` (enviar) | `anexo_enviar` |
+| `card_anexo` (baixar) | `anexo_baixar` (texto até 64 KiB, base64 até 256 KiB; acima disso, link assinado de 10 min para o `curl`) |
 | `card_entregar` | `item_entregar` |
 | `card_decidir`, `decisoes_listar` | `decisao_registrar`, `decisao_listar` |
 | `card_fechar` | `item_fechar` |
