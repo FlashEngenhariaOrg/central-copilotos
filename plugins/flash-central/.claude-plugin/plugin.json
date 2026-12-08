@@ -1,7 +1,7 @@
 {
   "name": "flash-central",
   "description": "Os copilotos da Flash pelo A2A: acordar, memória, cards, decisão, fechamento e chat, com a chave do ator. Desde a 0.7.0 o MCP da Central não é mais declarado; o plugin só mantém o aviso de mensagens novas do chat (gancho da Central, com a chave dos copilotos) e liga os ganchos do A2A (papel da aba, batimento, ponto de controle, vínculo com a sessão do app e fim da sessão). Plano de volta: plugin flash-central-legado (0.6.0).",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "author": {
     "name": "Flash Engenharia - Dev e Automação"
   },
