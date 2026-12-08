@@ -1,7 +1,7 @@
 {
   "name": "flash-central-antigravity",
   "displayName": "Flash Central (A2A)",
-  "version": "0.8.4",
+  "version": "0.8.5",
   "description": "Os copilotos da Flash pelo A2A: acordar, memória, cards (item_*), decisão, fechamento e chat, com a mesma chave do ator. Plugin nativo do Antigravity (IDE e CLI) com servidor MCP a2a, skill central e hooks de ciclo de vida.",
   "author": {
     "name": "Flash Engenharia - Dev e Automação"

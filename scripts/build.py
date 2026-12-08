@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Gera (ou confere, com --check) tudo o que os plugins herdam do núcleo em core/.
 
-Fonte única: VERSION, core/eventos.json, core/gancho.ps1, core/skill/SKILL.md.
+Fonte única: VERSION, core/eventos.json, core/gancho.ps1, core/skill/SKILL.md e core/skills/<nome>/SKILL.md.
 Gerados (não edite à mão): hooks de cada cliente, versão nos plugin.json, scripts/ do Antigravity e a skill
 de cada plugin. `--check` não escreve nada e sai com erro se algo divergir (usado no CI).
 """
@@ -111,6 +111,10 @@ alvos[f"{ag}/plugin.json"] = plugin_json(ag, (RAIZ / f"{ag}/plugin.json").read_t
 skill = (RAIZ / "core/skill/SKILL.md").read_text(encoding="utf-8")
 for p in (cl, ag):
     alvos[f"{p}/skills/central/SKILL.md"] = skill
+# Skills extras (#1573): cada core/skills/<nome>/SKILL.md vai para os dois plugins com o mesmo nome.
+for extra in sorted((RAIZ / "core/skills").glob("*/SKILL.md")):
+    for p in (cl, ag):
+        alvos[f"{p}/skills/{extra.parent.name}/SKILL.md"] = extra.read_text(encoding="utf-8")
 alvos[f"{ag}/scripts/gancho.ps1"] = (RAIZ / "core/gancho.ps1").read_text(encoding="utf-8")
 alvos[f"{ag}/scripts/eventos.json"] = (RAIZ / "core/eventos.json").read_text(encoding="utf-8")
 alvos[f"{ag}/scripts/VERSION"] = VERSAO + "\n"
