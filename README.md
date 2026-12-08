@@ -121,6 +121,8 @@ O contrato (`core/eventos.json`) é a referência. Resumo do que cada cliente en
 | fim da sessão | `SessionEnd` (timeout de 1 s) | sem evento |
 | vínculo com a sessão do app | `/hook/vinculo` no início e no prompt | sem id da sessão do app |
 
+**Trava de modelo (Claude Code):** o `PreToolUse` da ferramenta `Agent` recusa subagente `opus` ou `fable` fora da Central, salvo exceção de modelo vigente no card. Fonte em `core/trava_modelo.{sh,ps1}`, testes em `tests/` e notas em `CHANGELOG.md`.
+
 Início e prompt também consultam o gateway da Central por mensagens novas do chat (com as duas chaves). Todos os ganchos têm timeout curto: se o servidor não responder, a sessão segue normal.
 
 **Fim de sessão:** o `SessionEnd` avisa o A2A na hora. Uma aba de frente que sai sem encerrar vira **PERDIDA**, e a Central decide o destino dela. No Antigravity, que não tem esse evento, a sessão perdida chega pelo silêncio do batimento.

@@ -35,15 +35,15 @@ def cab_a2a(cliente):
 # Gancho poliglota (#1509): o mesmo texto roda em sh (macOS e Linux), no Git Bash e no PowerShell (o shell do
 # Claude Code no Windows sem Git Bash). O sh lê até o `exit`; o PowerShell joga a 1ª linha fora (--% até o |)
 # e pula o bloco <# … #>. Cada lançador falha aberto para o curl.
-def comando_ajudante(m, url):
+def comando_poliglota(script, args):
     raiz = "${CLAUDE_PLUGIN_ROOT}/scripts"
     return "\n".join([
         "echo --% >/dev/null;: ' | out-null",
         "<#'",
-        f'sh "{raiz}/lancar.sh" {m} {url}',
+        f'sh "{raiz}/{script}.sh" {args}',
         "exit 0",
         "#>",
-        f'powershell -NoProfile -ExecutionPolicy Bypass -File "{raiz}/lancar.ps1" {m} {url}',
+        f'powershell -NoProfile -ExecutionPolicy Bypass -File "{raiz}/{script}.ps1" {args}',
         "exit 0",
     ])
 
@@ -54,9 +54,11 @@ def hooks_claude():
     for logico, evento in C["clientes"][cliente]["mapa"].items():
         def_ = C["eventos"][logico]
         for e in envios(logico, cliente):
-            if e.get("ajudante"):
-                h = {"type": "command", "command": comando_ajudante(e["m"], C["destinos"][e["destino"]]),
-                     "timeout": e["timeout"]}
+            if e.get("ajudante") or e.get("trava_modelo"):
+                url = C["destinos"][e["destino"]]
+                comando = (comando_poliglota("trava_modelo", url) if e.get("trava_modelo")
+                           else comando_poliglota("lancar", f'{e["m"]} {url}'))
+                h = {"type": "command", "command": comando, "timeout": e["timeout"]}
                 entrada = {"matcher": def_["matcher"], "hooks": [h]} if "matcher" in def_ else {"hooks": [h]}
                 saida.setdefault(evento, []).append(entrada)
                 continue
@@ -117,6 +119,8 @@ cargo = (RAIZ / "ajudante/Cargo.toml").read_text(encoding="utf-8")
 versao_ajudante = next(l.split('"')[1] for l in cargo.splitlines() if l.startswith("version"))
 for arq in ("lancar.sh", "lancar.ps1", "SHA256SUMS"):
     alvos[f"{cl}/scripts/{arq}"] = (RAIZ / "ajudante" / arq).read_text(encoding="utf-8").replace("\r\n", "\n")
+for arq in ("trava_modelo.sh", "trava_modelo.ps1"):
+    alvos[f"{cl}/scripts/{arq}"] = (RAIZ / "core" / arq).read_text(encoding="utf-8").replace("\r\n", "\n")
 alvos[f"{cl}/scripts/AJUDANTE_VERSAO"] = versao_ajudante + "\n"
 alvos[f"{cl}/scripts/VERSION"] = VERSAO + "\n"
 

@@ -1,5 +1,6 @@
 {
   "destinos": {
+    "base": "https://a2a.flashengenharia.com.br",
     "central": "https://api.flashengenharia.com.br/flash-central-mcp/1.0.0/mcp/hook",
     "a2a": "https://a2a.flashengenharia.com.br/hook",
     "vinculo": "https://a2a.flashengenharia.com.br/hook/vinculo"
@@ -106,6 +107,20 @@
           "timeout": 2
         }
       ]
+    },
+    "agente": {
+      "nome": "PreToolUse",
+      "matcher": "Agent|Task",
+      "envios": [
+        {
+          "destino": "base",
+          "timeout": 30,
+          "trava_modelo": true,
+          "so_clientes": [
+            "claude-code"
+          ]
+        }
+      ]
     }
   },
   "clientes": {
@@ -117,7 +132,8 @@
         "parada": "Stop",
         "compactacao_antes": "PreCompact",
         "retomada": "SessionStart",
-        "fim": "SessionEnd"
+        "fim": "SessionEnd",
+        "agente": "PreToolUse"
       }
     },
     "antigravity": {
@@ -136,7 +152,8 @@
         "fim",
         "retomada",
         "compactacao_antes",
-        "vinculo"
+        "vinculo",
+        "agente"
       ]
     }
   }
