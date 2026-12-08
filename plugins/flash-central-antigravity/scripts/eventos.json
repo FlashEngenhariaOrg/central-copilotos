@@ -3,6 +3,7 @@
     "base": "https://a2a.flashengenharia.com.br",
     "central": "https://api.flashengenharia.com.br/flash-central-mcp/1.0.0/mcp/hook",
     "a2a": "https://a2a.flashengenharia.com.br/hook",
+    "sessao": "https://a2a.flashengenharia.com.br/sessao",
     "vinculo": "https://a2a.flashengenharia.com.br/hook/vinculo"
   },
   "cabecalhos_a2a": {
@@ -32,6 +33,33 @@
           "m": 3,
           "timeout": 4,
           "assincrono": true,
+          "so_clientes": [
+            "claude-code"
+          ]
+        }
+      ]
+    },
+    "sessao": {
+      "nome": "SessionStart",
+      "envios": [
+        {
+          "destino": "sessao",
+          "m": 8,
+          "timeout": 10,
+          "ajudante": "sessao",
+          "so_clientes": [
+            "claude-code"
+          ]
+        }
+      ]
+    },
+    "pre_ferramenta": {
+      "nome": "PreToolUse",
+      "matcher": "mcp__plugin_flash-central_a2a__.*",
+      "envios": [
+        {
+          "timeout": 3,
+          "ajudante": "pre-ferramenta",
           "so_clientes": [
             "claude-code"
           ]
@@ -104,7 +132,8 @@
         {
           "destino": "a2a",
           "m": 1,
-          "timeout": 2
+          "timeout": 2,
+          "ajudante": true
         }
       ]
     },
@@ -128,10 +157,12 @@
       "plugin": "plugins/flash-central",
       "mapa": {
         "inicio": "SessionStart",
+        "sessao": "SessionStart",
         "prompt": "UserPromptSubmit",
         "parada": "Stop",
         "compactacao_antes": "PreCompact",
         "retomada": "SessionStart",
+        "pre_ferramenta": "PreToolUse",
         "fim": "SessionEnd",
         "agente": "PreToolUse"
       }
@@ -153,7 +184,9 @@
         "retomada",
         "compactacao_antes",
         "vinculo",
-        "agente"
+        "agente",
+        "sessao",
+        "pre_ferramenta"
       ]
     }
   }

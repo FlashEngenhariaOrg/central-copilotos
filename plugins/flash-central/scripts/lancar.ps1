@@ -5,6 +5,9 @@
 
 .DESCRIPTION
     Uso (pelo gancho): lancar.ps1 SEGUNDOS URL. O corpo do gancho vem na entrada padrao.
+      lancar.ps1 -Sessao SEGUNDOS URL   SessionStart: pede e guarda a credencial da sessao (card #1563).
+      lancar.ps1 -PreFerramenta         PreToolUse: acrescenta _sessao a chamada da ferramenta do A2A.
+      Nesses dois modos o FALHA ABERTO e nao fazer nada (sem credencial), em silencio.
     * O binario mora em $env:CLAUDE_PLUGIN_DATA\flash-gancho\<versao>\ e so roda se o SHA256 bater com o
       SHA256SUMS ao lado (copia de ajudante/SHA256SUMS da main).
     * FALHA ABERTO: binario ausente, hash diferente ou erro do ajudante, tudo cai no caminho antigo
@@ -14,7 +17,7 @@
     * A chave do ator vem de CLAUDE_PLUGIN_OPTION_ATOR_TOKEN (o campo sensivel do plugin) ou do Cofre
       (flash/FLASH_ATOR_TOKEN, gravado pelo instalar_chaves.ps1).
 #>
-param([string]$Segundos = '8', [string]$Url = '', [switch]$Baixar)
+param([string]$Segundos = '8', [string]$Url = '', [switch]$Baixar, [switch]$Sessao, [switch]$PreFerramenta)
 
 $ErrorActionPreference = 'Continue'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -24,6 +27,8 @@ $raiz = $PSScriptRoot
 $dados = if ($env:CLAUDE_PLUGIN_DATA) { $env:CLAUDE_PLUGIN_DATA } else { Join-Path $env:LOCALAPPDATA 'flash-central' }
 $log = Join-Path $dados 'flash-gancho.log'
 [void](New-Item -ItemType Directory -Force -Path $dados -ErrorAction SilentlyContinue)
+# O ajudante guarda as credenciais da sessao na mesma pasta que o lancador usa.
+$env:CLAUDE_PLUGIN_DATA = $dados
 
 function Write-Registro([string]$Texto) {
     try { [IO.File]::AppendAllText($log, ("{0} {1}`n" -f (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'), $Texto), $utf8) } catch {}
@@ -73,7 +78,7 @@ $tmp = [IO.Path]::GetTempFileName()
 [IO.File]::WriteAllText($tmp, $entrada, $utf8)
 
 $token = $env:CLAUDE_PLUGIN_OPTION_ATOR_TOKEN
-if (-not $token) {
+if (-not $token -and -not $PreFerramenta) {
     try {
         if (-not ('Flash.CofreLancador' -as [type])) {
             Add-Type -Namespace Flash -Name CofreLancador -MemberDefinition @'
@@ -97,6 +102,8 @@ public static extern void CredFree(System.IntPtr cred);
 }
 
 function Invoke-CaminhoAntigo {
+    # Falha aberta dos modos da credencial: nao fazer nada (a sessao segue sem credencial).
+    if ($Sessao -or $PreFerramenta) { Remove-Item $tmp -Force -ErrorAction SilentlyContinue; exit 0 }
     try {
         $saida = & curl.exe -s -f -m $Segundos -X POST -H 'Content-Type: application/json' `
             -H "X-Ator-Token: $token" -H "X-Plugin-Versao: $versaoPlugin" -H 'X-Plugin-Cliente: claude-code' `
@@ -127,6 +134,8 @@ try {
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $bin
     $psi.Arguments = ('-m {0} -H "X-Ator-Token: {1}" -H "X-Plugin-Versao: {2}" -H "X-Plugin-Cliente: claude-code" "{3}"' -f $Segundos, $token, $versaoPlugin, $Url)
+    if ($Sessao) { $psi.Arguments = 'sessao ' + $psi.Arguments }
+    if ($PreFerramenta) { $psi.Arguments = 'pre-ferramenta' }
     $psi.UseShellExecute = $false
     $psi.RedirectStandardInput = $true
     $psi.RedirectStandardOutput = $true

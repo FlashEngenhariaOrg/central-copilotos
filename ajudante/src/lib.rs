@@ -199,6 +199,152 @@ pub fn tratar_resposta(corpo: &str, chave: Option<&Chave>) -> String {
     }
 }
 
+// ---------------------------------------------------------------------------------------------------
+// Credencial da sessão (card #1563): o A2A emite uma credencial por sessão no SessionStart; o ajudante a
+// guarda em `$CLAUDE_PLUGIN_DATA/sessoes/<session_id>`, manda no cabeçalho `X-A2A-Sessao` dos POSTs ao
+// /hook e acrescenta `_sessao` a cada chamada das ferramentas MCP do A2A (gancho PreToolUse).
+// A credencial nunca vai para a saída padrão do `sessao`, nem para o log.
+// ---------------------------------------------------------------------------------------------------
+
+/// O cabeçalho que leva a credencial ao A2A.
+pub const CABECALHO_SESSAO: &str = "X-A2A-Sessao";
+/// O argumento extra de cada chamada de ferramenta MCP.
+pub const CAMPO_SESSAO: &str = "_sessao";
+
+/// O id da sessão só entra num caminho se for `[A-Za-z0-9_-]`, de 1 a 200 caracteres.
+pub fn sessao_valida(id: &str) -> bool {
+    (1..=200).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+/// Formato da credencial: `^fls_[a-z0-9]{8}\.[A-Za-z0-9_-]{43}$`.
+pub fn credencial_valida(c: &str) -> bool {
+    let Some(resto) = c.strip_prefix("fls_") else {
+        return false;
+    };
+    let Some((curto, longo)) = resto.split_once('.') else {
+        return false;
+    };
+    curto.len() == 8
+        && curto
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        && longo.len() == 43
+        && longo
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
+/// A pasta de dados do plugin: `CLAUDE_PLUGIN_DATA`; sem ela, a mesma regra dos lançadores
+/// (`%LOCALAPPDATA%\flash-central` no Windows, `$HOME/.flash-central` nos demais, `/tmp` por último).
+pub fn pasta_dados(
+    plugin_data: Option<&str>,
+    local_app_data: Option<&str>,
+    home: Option<&str>,
+) -> std::path::PathBuf {
+    use std::path::PathBuf;
+    let nao_vazio = |o: Option<&str>| o.filter(|t| !t.trim().is_empty()).map(PathBuf::from);
+    if let Some(p) = nao_vazio(plugin_data) {
+        return p;
+    }
+    if cfg!(windows) {
+        if let Some(p) = nao_vazio(local_app_data) {
+            return p.join("flash-central");
+        }
+    }
+    nao_vazio(home)
+        .unwrap_or_else(|| PathBuf::from("/tmp"))
+        .join(".flash-central")
+}
+
+/// O arquivo da credencial da sessão; `None` se o id não for válido (nunca monta caminho com id solto).
+pub fn caminho_credencial(dados: &std::path::Path, sessao: &str) -> Option<std::path::PathBuf> {
+    sessao_valida(sessao).then(|| dados.join("sessoes").join(sessao))
+}
+
+/// Grava a credencial por arquivo temporário + renomeação (atômico); no Unix, com modo 0600.
+pub fn gravar_credencial(
+    dados: &std::path::Path,
+    sessao: &str,
+    credencial: &str,
+) -> std::io::Result<()> {
+    use std::io::Write;
+    let invalido = |m: &str| std::io::Error::new(std::io::ErrorKind::InvalidInput, m.to_string());
+    if !credencial_valida(credencial) {
+        return Err(invalido("credencial fora do formato"));
+    }
+    let destino = caminho_credencial(dados, sessao).ok_or_else(|| invalido("sessão inválida"))?;
+    let pasta = destino.parent().ok_or_else(|| invalido("sem pasta"))?;
+    std::fs::create_dir_all(pasta)?;
+    let temp = pasta.join(format!(".{sessao}.{}.tmp", std::process::id()));
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        o.mode(0o600);
+    }
+    let r = o.open(&temp).and_then(|mut f| {
+        f.write_all(credencial.as_bytes())?;
+        f.sync_all()
+    });
+    let r = r.and_then(|_| std::fs::rename(&temp, &destino));
+    if r.is_err() {
+        let _ = std::fs::remove_file(&temp);
+    }
+    r
+}
+
+/// Lê a credencial guardada da sessão (só se o id e o conteúdo estiverem no formato).
+pub fn ler_credencial(dados: &std::path::Path, sessao: &str) -> Option<String> {
+    let t = std::fs::read_to_string(caminho_credencial(dados, sessao)?).ok()?;
+    let t = t.trim();
+    credencial_valida(t).then(|| t.to_string())
+}
+
+/// O que interessa da resposta do `/sessao`: (credencial nova, instruções do método).
+pub fn tratar_sessao(corpo: &str) -> (Option<String>, Option<String>) {
+    let Ok(v) = serde_json::from_str::<Value>(corpo) else {
+        return (None, None);
+    };
+    let cred = v
+        .get("credencial")
+        .and_then(Value::as_str)
+        .filter(|c| credencial_valida(c))
+        .map(str::to_string);
+    let instrucoes = v
+        .pointer("/metodo/instrucoes")
+        .and_then(Value::as_str)
+        .filter(|t| !t.trim().is_empty())
+        .map(str::to_string);
+    (cred, instrucoes)
+}
+
+/// A saída do SessionStart: as instruções do método como contexto adicional.
+pub fn saida_session_start(instrucoes: &str) -> String {
+    serde_json::json!({"hookSpecificOutput": {
+        "hookEventName": "SessionStart",
+        "additionalContext": instrucoes
+    }})
+    .to_string()
+}
+
+/// A saída do PreToolUse: o `tool_input` original com `_sessao` acrescentado. `None` se o `tool_input`
+/// não for um objeto.
+pub fn saida_pre_ferramenta(corpo: &Value, credencial: &str) -> Option<String> {
+    let mut entrada = corpo.get("tool_input")?.as_object()?.clone();
+    entrada.insert(CAMPO_SESSAO.into(), Value::String(credencial.into()));
+    Some(
+        serde_json::json!({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "updatedInput": entrada
+        }})
+        .to_string(),
+    )
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -331,5 +477,122 @@ mod testes {
         assert!(Chave::de_texto("curta").is_err());
         assert!(Chave::de_texto(&STANDARD.encode([1u8; 16])).is_err());
         assert_eq!(chave(7).kid().len(), 8);
+    }
+    // 56 caracteres depois do ponto: longo demais.
+    const CRED: &str = "fls_ab12cd34.ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopq_";
+
+    fn cred_ok() -> String {
+        format!("fls_ab12cd34.{}", &"A1_-".repeat(11)[..43])
+    }
+
+    #[test]
+    fn id_de_sessao_estrito() {
+        assert!(sessao_valida("abc-DEF_123"));
+        assert!(sessao_valida(&"a".repeat(200)));
+        assert!(!sessao_valida(""));
+        assert!(!sessao_valida(&"a".repeat(201)));
+        for ruim in ["../x", "a/b", "a\\b", "a.b", "a b", "á", "a\0b", ".."] {
+            assert!(!sessao_valida(ruim), "{ruim}");
+        }
+    }
+
+    #[test]
+    fn formato_da_credencial() {
+        assert!(credencial_valida(&cred_ok()));
+        assert!(!credencial_valida(CRED));
+        assert!(!credencial_valida("fls_AB12CD34.".to_string().as_str()));
+        assert!(!credencial_valida(&cred_ok().replace("fls_", "flx_")));
+        assert!(!credencial_valida(
+            &cred_ok().replace("ab12cd34", "ab12cd3")
+        ));
+        assert!(!credencial_valida(
+            &cred_ok().replace("ab12cd34", "AB12CD34")
+        ));
+        assert!(!credencial_valida(&format!("{}x", cred_ok())));
+        assert!(!credencial_valida(&format!("{}\n", cred_ok())));
+        assert!(!credencial_valida(&cred_ok().replace('A', "+")));
+    }
+
+    #[test]
+    fn caminho_e_pasta_de_dados() {
+        let d = std::path::Path::new("dados");
+        assert_eq!(
+            caminho_credencial(d, "s-1"),
+            Some(d.join("sessoes").join("s-1"))
+        );
+        assert_eq!(caminho_credencial(d, "../s"), None);
+        assert_eq!(
+            pasta_dados(Some("/p"), Some("/l"), Some("/h")),
+            std::path::PathBuf::from("/p")
+        );
+        assert_eq!(
+            pasta_dados(Some(" "), None, Some("/h")),
+            std::path::PathBuf::from("/h").join(".flash-central")
+        );
+        assert_eq!(
+            pasta_dados(None, None, None),
+            std::path::PathBuf::from("/tmp").join(".flash-central")
+        );
+    }
+
+    #[test]
+    fn guarda_e_le_a_credencial() {
+        let d = std::env::temp_dir().join(format!("fg-teste-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        assert_eq!(ler_credencial(&d, "s1"), None);
+        gravar_credencial(&d, "s1", &cred_ok()).unwrap();
+        assert_eq!(ler_credencial(&d, "s1"), Some(cred_ok()));
+        // sobrescreve e não deixa temporário
+        gravar_credencial(&d, "s1", &cred_ok().replace("ab12", "zz99")).unwrap();
+        assert_eq!(
+            ler_credencial(&d, "s1"),
+            Some(cred_ok().replace("ab12", "zz99"))
+        );
+        assert_eq!(std::fs::read_dir(d.join("sessoes")).unwrap().count(), 1);
+        assert!(gravar_credencial(&d, "../s1", &cred_ok()).is_err());
+        assert!(gravar_credencial(&d, "s2", "lixo").is_err());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let m = std::fs::metadata(d.join("sessoes").join("s1")).unwrap();
+            assert_eq!(m.permissions().mode() & 0o777, 0o600);
+        }
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn resposta_do_sessao() {
+        let c = cred_ok();
+        let corpo = json!({"sessao": {}, "metodo": {"id": "m", "instrucoes": "Siga o método."},
+            "credencial": c, "nova": true, "reemitida": false})
+        .to_string();
+        assert_eq!(
+            tratar_sessao(&corpo),
+            (Some(c), Some("Siga o método.".to_string()))
+        );
+        let mantida = json!({"metodo": {"instrucoes": "  "}, "credencial": null}).to_string();
+        assert_eq!(tratar_sessao(&mantida), (None, None));
+        let ruim = json!({"credencial": "lixo"}).to_string();
+        assert_eq!(tratar_sessao(&ruim), (None, None));
+        assert_eq!(tratar_sessao("não é json"), (None, None));
+    }
+
+    #[test]
+    fn saidas_dos_ganchos() {
+        let s: Value = serde_json::from_str(&saida_session_start("oi \"você\"")).unwrap();
+        assert_eq!(s["hookSpecificOutput"]["hookEventName"], "SessionStart");
+        assert_eq!(s["hookSpecificOutput"]["additionalContext"], "oi \"você\"");
+
+        let c = cred_ok();
+        let corpo = json!({"session_id": "s", "tool_input": {"a": 1, "b": {"c": [1, 2]}}});
+        let s: Value = serde_json::from_str(&saida_pre_ferramenta(&corpo, &c).unwrap()).unwrap();
+        assert_eq!(s["hookSpecificOutput"]["hookEventName"], "PreToolUse");
+        assert_eq!(
+            s["hookSpecificOutput"]["updatedInput"],
+            json!({"a": 1, "b": {"c": [1, 2]}, "_sessao": c})
+        );
+        assert!(saida_pre_ferramenta(&json!({"tool_input": "texto"}), &c).is_none());
+        assert!(saida_pre_ferramenta(&json!({"tool_input": [1]}), &c).is_none());
+        assert!(saida_pre_ferramenta(&json!({}), &c).is_none());
     }
 }

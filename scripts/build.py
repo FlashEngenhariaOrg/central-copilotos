@@ -35,7 +35,9 @@ def cab_a2a(cliente):
 # Gancho poliglota (#1509): o mesmo texto roda em sh (macOS e Linux), no Git Bash e no PowerShell (o shell do
 # Claude Code no Windows sem Git Bash). O sh lê até o `exit`; o PowerShell joga a 1ª linha fora (--% até o |)
 # e pula o bloco <# … #>. Cada lançador falha aberto para o curl.
-def comando_poliglota(script, args):
+def comando_poliglota(script, args, ps_args=None):
+    # ps_args: argumentos do PowerShell quando diferem dos do sh (#1563).
+    ps_args = args if ps_args is None else ps_args
     raiz = "${CLAUDE_PLUGIN_ROOT}/scripts"
     return "\n".join([
         "echo --% >/dev/null;: ' | out-null",
@@ -43,9 +45,18 @@ def comando_poliglota(script, args):
         f'sh "{raiz}/{script}.sh" {args}',
         "exit 0",
         "#>",
-        f'powershell -NoProfile -ExecutionPolicy Bypass -File "{raiz}/{script}.ps1" {args}',
+        f'powershell -NoProfile -ExecutionPolicy Bypass -File "{raiz}/{script}.ps1" {ps_args}',
         "exit 0",
     ])
+
+
+def comando_ajudante(m, url, modo=True):
+    # modo True: POST ao /hook; "sessao" e "pre-ferramenta": credencial da sessão (#1563).
+    if modo == "sessao":
+        return comando_poliglota("lancar", f"--sessao {m} {url}", f"-Sessao {m} {url}")
+    if modo == "pre-ferramenta":
+        return comando_poliglota("lancar", "--pre-ferramenta", "-PreFerramenta")
+    return comando_poliglota("lancar", f"{m} {url}")
 
 
 def hooks_claude():
@@ -55,9 +66,11 @@ def hooks_claude():
         def_ = C["eventos"][logico]
         for e in envios(logico, cliente):
             if e.get("ajudante") or e.get("trava_modelo"):
-                url = C["destinos"][e["destino"]]
-                comando = (comando_poliglota("trava_modelo", url) if e.get("trava_modelo")
-                           else comando_poliglota("lancar", f'{e["m"]} {url}'))
+                url = C["destinos"][e["destino"]] if "destino" in e else ""
+                if e.get("trava_modelo"):
+                    comando = comando_poliglota("trava_modelo", url)
+                else:
+                    comando = comando_ajudante(e.get("m", 0), url, e["ajudante"])
                 h = {"type": "command", "command": comando, "timeout": e["timeout"]}
                 entrada = {"matcher": def_["matcher"], "hooks": [h]} if "matcher" in def_ else {"hooks": [h]}
                 saida.setdefault(evento, []).append(entrada)
