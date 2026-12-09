@@ -151,8 +151,7 @@ class Registro(Servidor, unittest.TestCase):
 
     def test_comando_do_hooks_json(self):
         hooks = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
-        (item,) = hooks["PreToolUse"]
-        self.assertEqual(item["matcher"], "Agent|Task")
+        (item,) = [h for h in hooks["PreToolUse"] if h.get("matcher") == "Agent|Task"]
         bruto = item["hooks"][0]["command"]
         shells = ([[SH, "-c"]] if SH else []) + ([[PS, "-NoProfile", "-Command"]] if PS else [])
         for shell in shells:
