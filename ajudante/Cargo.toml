@@ -1,6 +1,6 @@
 [package]
 name = "flash-gancho"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Ajudante dos ganchos do flash-central: cifra a resposta da Central antes do POST e decifra na retomada (card #1509)."
 license = "UNLICENSED"

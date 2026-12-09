@@ -44,7 +44,7 @@
               "-H",
               "X-Ator-Token: ${user_config.ator_token}",
               "-H",
-              "X-Plugin-Versao: 0.8.5",
+              "X-Plugin-Versao: 0.9.0",
               "-H",
               "X-Plugin-Cliente: claude-code",
               "--variable",
@@ -57,6 +57,15 @@
             ],
             "timeout": 4,
             "async": true
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo --% >/dev/null;: ' | out-null\n<#'\nsh \"${CLAUDE_PLUGIN_ROOT}/scripts/lancar.sh\" --sessao 8 https://a2a.flashengenharia.com.br/sessao\nexit 0\n#>\npowershell -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/lancar.ps1\" -Sessao 8 https://a2a.flashengenharia.com.br/sessao\nexit 0",
+            "timeout": 10
           }
         ]
       },
@@ -124,7 +133,7 @@
               "-H",
               "X-Ator-Token: ${user_config.ator_token}",
               "-H",
-              "X-Plugin-Versao: 0.8.5",
+              "X-Plugin-Versao: 0.9.0",
               "-H",
               "X-Plugin-Cliente: claude-code",
               "--variable",
@@ -163,37 +172,17 @@
         ]
       }
     ],
-    "SessionEnd": [
+    "PreToolUse": [
       {
+        "matcher": "mcp__plugin_flash-central_a2a__.*",
         "hooks": [
           {
             "type": "command",
-            "command": "curl",
-            "args": [
-              "-s",
-              "-f",
-              "-m",
-              "1",
-              "-X",
-              "POST",
-              "-H",
-              "Content-Type: application/json",
-              "-H",
-              "X-Ator-Token: ${user_config.ator_token}",
-              "-H",
-              "X-Plugin-Versao: 0.8.5",
-              "-H",
-              "X-Plugin-Cliente: claude-code",
-              "--data-binary",
-              "@-",
-              "https://a2a.flashengenharia.com.br/hook"
-            ],
-            "timeout": 2
+            "command": "echo --% >/dev/null;: ' | out-null\n<#'\nsh \"${CLAUDE_PLUGIN_ROOT}/scripts/lancar.sh\" --pre-ferramenta\nexit 0\n#>\npowershell -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/lancar.ps1\" -PreFerramenta\nexit 0",
+            "timeout": 3
           }
         ]
-      }
-    ],
-    "PreToolUse": [
+      },
       {
         "matcher": "Agent|Task",
         "hooks": [
@@ -201,6 +190,17 @@
             "type": "command",
             "command": "echo --% >/dev/null;: ' | out-null\n<#'\nsh \"${CLAUDE_PLUGIN_ROOT}/scripts/trava_modelo.sh\" https://a2a.flashengenharia.com.br\nexit 0\n#>\npowershell -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/trava_modelo.ps1\" https://a2a.flashengenharia.com.br\nexit 0",
             "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo --% >/dev/null;: ' | out-null\n<#'\nsh \"${CLAUDE_PLUGIN_ROOT}/scripts/lancar.sh\" 1 https://a2a.flashengenharia.com.br/hook\nexit 0\n#>\npowershell -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/lancar.ps1\" 1 https://a2a.flashengenharia.com.br/hook\nexit 0",
+            "timeout": 2
           }
         ]
       }
