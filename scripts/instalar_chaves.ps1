@@ -11,7 +11,8 @@
          daqui, e as das suas outras maquinas seguem valendo). Se o A2A ainda nao emitir a chave, ou a API
          for de antes desta troca, a chave vem da propria API, como antes;
       3. grava cada credencial no Cofre do Windows como flash/<NOME> (credencial generica do seu usuario
-         do Windows, protegida pelo DPAPI): FLASH_ATOR_TOKEN, MCP_API_KEY e o que mais for seu;
+         do Windows, protegida pelo DPAPI): FLASH_ATOR_TOKEN, MCP_API_KEY e o que mais for seu, como as chaves
+         da API no gateway (FLASH_API_KEY, producao; FLASH_API_KEY_QA, QA);
       4. se voce quiser, grava o usuario e a senha do ERP (Protheus), que sao seus e nao passam pela API;
       5. escreve %USERPROFILE%\.flash\flash.env so com as REFERENCIAS ao Cofre (nunca os valores);
       6. configura o plugin flash-central do Claude Code com as duas chaves (o do Antigravity le do Cofre).
@@ -393,6 +394,11 @@ if ($PSCmdlet.ParameterSetName -eq 'Conferir') {
     foreach ($n in @('FLASH_ATOR_TOKEN', 'MCP_API_KEY')) {
         $ok = [FlashCofreChaves]::Existe($Prefixo + $n)
         Write-Host ("  {0}: {1}" -f $n, $(if ($ok) { 'gravada' } else { 'AUSENTE' }))
+    }
+    # Chaves da API no gateway: chegam pelo login do app (rode o script sem parametros para busca-las).
+    foreach ($n in @('FLASH_API_KEY', 'FLASH_API_KEY_QA')) {
+        $ok = [FlashCofreChaves]::Existe($Prefixo + $n)
+        Write-Host ("  {0}: {1}" -f $n, $(if ($ok) { 'gravada' } else { 'ausente' }))
     }
     $central = [FlashCofreChaves]::Ler($Prefixo + 'CHAVE_CENTRAL')
     if ($null -eq $central) {
