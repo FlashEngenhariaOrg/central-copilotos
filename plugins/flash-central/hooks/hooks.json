@@ -10,32 +10,6 @@
               "-s",
               "-f",
               "-m",
-              "8",
-              "-X",
-              "POST",
-              "-H",
-              "Content-Type: application/json",
-              "-H",
-              "X-Ator-Token: ${user_config.ator_token}",
-              "-H",
-              "ApiKey: ${user_config.mcp_api_key}",
-              "--data-binary",
-              "@-",
-              "https://api.flashengenharia.com.br/flash-central-mcp/1.0.0/mcp/hook"
-            ],
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "curl",
-            "args": [
-              "-s",
-              "-f",
-              "-m",
               "3",
               "-X",
               "POST",
@@ -44,7 +18,7 @@
               "-H",
               "X-Ator-Token: ${user_config.ator_token}",
               "-H",
-              "X-Plugin-Versao: 0.9.0",
+              "X-Plugin-Versao: 0.10.0",
               "-H",
               "X-Plugin-Cliente: claude-code",
               "--variable",
@@ -85,32 +59,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "curl",
-            "args": [
-              "-s",
-              "-f",
-              "-m",
-              "6",
-              "-X",
-              "POST",
-              "-H",
-              "Content-Type: application/json",
-              "-H",
-              "X-Ator-Token: ${user_config.ator_token}",
-              "-H",
-              "ApiKey: ${user_config.mcp_api_key}",
-              "--data-binary",
-              "@-",
-              "https://api.flashengenharia.com.br/flash-central-mcp/1.0.0/mcp/hook"
-            ],
-            "timeout": 8
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
             "command": "echo --% >/dev/null;: ' | out-null\n<#'\nsh \"${CLAUDE_PLUGIN_ROOT}/scripts/lancar.sh\" 4 https://a2a.flashengenharia.com.br/hook\nexit 0\n#>\npowershell -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/lancar.ps1\" 4 https://a2a.flashengenharia.com.br/hook\nexit 0",
             "timeout": 5
           }
@@ -133,7 +81,7 @@
               "-H",
               "X-Ator-Token: ${user_config.ator_token}",
               "-H",
-              "X-Plugin-Versao: 0.9.0",
+              "X-Plugin-Versao: 0.10.0",
               "-H",
               "X-Plugin-Cliente: claude-code",
               "--variable",

@@ -160,7 +160,6 @@ try {
     if ($null -eq $cli) { Write-SafeJsonOutput @{}; exit 0 }
 
     $atorToken = Get-WindowsSecret -Target "flash/FLASH_ATOR_TOKEN"
-    $mcpApiKey = Get-WindowsSecret -Target "flash/MCP_API_KEY"
     if ([string]::IsNullOrWhiteSpace($atorToken)) { Write-SafeJsonOutput @{}; exit 0 }
 
     # Evento lógico do contrato que corresponde ao evento do cliente.
@@ -187,14 +186,9 @@ try {
         if ($envio.PSObject.Properties["so_clientes"] -and ($envio.so_clientes -notcontains $Cliente)) { continue }
         $url = $contrato.destinos.($envio.destino)
         if ($envio.destino -eq "vinculo") { continue }   # exige o id da sessão do app, que este núcleo não recebe
-        if ($envio.destino -eq "central") {
-            if ([string]::IsNullOrWhiteSpace($mcpApiKey)) { continue }
-            $hdr = @{ "X-Ator-Token" = $atorToken; "ApiKey" = $mcpApiKey }
-        } else {
-            $hdr = @{ "X-Ator-Token" = $atorToken }
-            foreach ($h in $contrato.cabecalhos_a2a.PSObject.Properties) {
-                $hdr[$h.Name] = ([string]$h.Value).Replace("{{versao}}", $versao).Replace("{{cliente}}", $Cliente)
-            }
+        $hdr = @{ "X-Ator-Token" = $atorToken }
+        foreach ($h in $contrato.cabecalhos_a2a.PSObject.Properties) {
+            $hdr[$h.Name] = ([string]$h.Value).Replace("{{versao}}", $versao).Replace("{{cliente}}", $Cliente)
         }
         $resp = Invoke-HookPost -Url $url -Headers $hdr -BodyJson $bodyJson -TimeoutSec ([int]$envio.m)
         if ($logico -eq "parada") {

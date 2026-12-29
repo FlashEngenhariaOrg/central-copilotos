@@ -1,7 +1,7 @@
 {
   "name": "flash-central",
-  "description": "Os copilotos da Flash pelo A2A: acordar, memória, cards, decisão, fechamento e chat, com a chave do ator. Desde a 0.7.0 o MCP da Central não é mais declarado; o plugin só mantém o aviso de mensagens novas do chat (gancho da Central, com a chave dos copilotos) e liga os ganchos do A2A (papel da aba, batimento, ponto de controle, vínculo com a sessão do app e fim da sessão). Plano de volta: plugin flash-central-legado (0.6.0).",
-  "version": "0.9.0",
+  "description": "Os copilotos da Flash pelo A2A: acordar, memória, cards, decisão, fechamento e chat, com a chave do ator. Desde a 0.10.0 o plugin não fala mais com a Central antiga: o aviso de mensagens novas vem do gancho do A2A e só a chave do ator é pedida. Plano de volta: plugin flash-central-legado (0.6.0).",
+  "version": "0.10.0",
   "author": {
     "name": "Flash Engenharia - Dev e Automação"
   },
@@ -11,13 +11,6 @@
       "type": "string",
       "title": "Chave do ator da sua dupla",
       "description": "A chave de ator da sua dupla nesta máquina. No Windows, o script scripts/instalar_chaves.ps1 (login do app) a busca e preenche este campo sozinho. Diz à Central quem você é. Fica guardada no cofre seguro do sistema.",
-      "sensitive": true,
-      "required": true
-    },
-    "mcp_api_key": {
-      "type": "string",
-      "title": "Chave dos copilotos (MCP_API_KEY)",
-      "description": "A chave do gateway da Central é a mesma para todas as duplas. Desde a 0.7.0 só o aviso de mensagens novas do chat a usa. Fica guardada no cofre seguro do sistema.",
       "sensitive": true,
       "required": true
     },
