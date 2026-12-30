@@ -50,7 +50,7 @@ powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\.claude\plugins\marke
 O que ele faz:
 - manda o seu login à API e recebe as credenciais de serviço e o token do login no app;
 - com esse token, pede ao **A2A** a chave do ator **deste computador**: rodar de novo aqui troca só a chave daqui, e as das suas outras máquinas seguem valendo. Enquanto o A2A não emitir a chave por esse caminho, o script a pede à API, como antes (`-UrlA2A` muda o endereço do A2A);
-- grava cada credencial no Cofre do Windows como `flash/<NOME>` (`FLASH_ATOR_TOKEN`, `MCP_API_KEY` e o que mais for seu), e, se você quiser, o seu login do ERP;
+- grava cada credencial no Cofre do Windows como `flash/<NOME>` (`FLASH_ATOR_TOKEN` e o que mais for seu), e, se você quiser, o seu login do ERP;
 - escreve `%USERPROFILE%\.flashlash.env` só com as referências ao Cofre, nunca os valores;
 - configura o plugin `flash-central` do Claude Code com as duas chaves (o do Antigravity lê direto do Cofre);
 - mostra as suas máquinas com chave ativa e o último uso de cada uma.

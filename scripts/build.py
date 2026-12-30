@@ -77,11 +77,8 @@ def hooks_claude():
                 continue
             args = ["-s", "-f", "-m", str(e["m"]), "-X", "POST", "-H", "Content-Type: application/json",
                     "-H", "X-Ator-Token: ${user_config.ator_token}"]
-            if e["destino"] == "central":
-                args += ["-H", "ApiKey: ${user_config.mcp_api_key}"]
-            else:
-                for k, v in cab_a2a(cliente).items():
-                    args += ["-H", f"{k}: {v}"]
+            for k, v in cab_a2a(cliente).items():
+                args += ["-H", f"{k}: {v}"]
             if e["destino"] == "vinculo":
                 args += ["--variable", "%CLAUDE_CODE_HOST_SESSION_ID=", "--expand-header",
                          "X-Sessao-App: {{CLAUDE_CODE_HOST_SESSION_ID}}"]

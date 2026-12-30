@@ -11,11 +11,11 @@
          daqui, e as das suas outras maquinas seguem valendo). Se o A2A ainda nao emitir a chave, ou a API
          for de antes desta troca, a chave vem da propria API, como antes;
       3. grava cada credencial no Cofre do Windows como flash/<NOME> (credencial generica do seu usuario
-         do Windows, protegida pelo DPAPI): FLASH_ATOR_TOKEN, MCP_API_KEY e o que mais for seu, como as chaves
+         do Windows, protegida pelo DPAPI): FLASH_ATOR_TOKEN e o que mais for seu, como as chaves
          da API no gateway (FLASH_API_KEY, producao; FLASH_API_KEY_QA, QA);
       4. se voce quiser, grava o usuario e a senha do ERP (Protheus), que sao seus e nao passam pela API;
       5. escreve %USERPROFILE%\.flash\flash.env so com as REFERENCIAS ao Cofre (nunca os valores);
-      6. configura o plugin flash-central do Claude Code com as duas chaves (o do Antigravity le do Cofre).
+      6. configura o plugin flash-central do Claude Code com a chave do ator (o do Antigravity le do Cofre).
     Nenhum segredo aparece na tela, em arquivo de texto ou na linha de comando. Nao cole senha nem chave
     no chat do copiloto.
 
@@ -33,7 +33,7 @@
     As chaves das outras maquinas seguem valendo. Nada e gravado no Cofre.
 
 .PARAMETER ColarChaves
-    Plano B: em vez do login, cola as duas chaves prontas (entregues pela equipe de Dev e Automacao).
+    Plano B: em vez do login, cola a chave do ator pronta (entregue pela equipe de Dev e Automacao).
 
 .PARAMETER ChaveCentral
     A chave da Central da dupla (card #1509): cifra a resposta da Central no cliente, para que nem quem
@@ -315,7 +315,7 @@ function Show-Maquinas($Lista) {
 # Plugin flash-central do Claude Code: as chaves ficam em ~/.claude/.credentials.json (pluginSecrets),
 # o mesmo lugar onde o formulario do plugin as grava no Windows. Mescla sem tocar no resto do arquivo.
 # ---------------------------------------------------------------------------
-function Set-PluginClaude([string]$AtorToken, [string]$McpKey) {
+function Set-PluginClaude([string]$AtorToken) {
     $dirClaude = Join-Path $env:USERPROFILE '.claude'
     if (-not (Test-Path $dirClaude)) {
         Write-Host '  - Claude Code nao encontrado neste usuario: plugin nao configurado.' -ForegroundColor Yellow
@@ -343,7 +343,6 @@ function Set-PluginClaude([string]$AtorToken, [string]$McpKey) {
         $segredos[$nomePlugin] = New-Object 'System.Collections.Generic.Dictionary[string,object]'
     }
     if ($AtorToken) { $segredos[$nomePlugin]['ator_token'] = $AtorToken }
-    if ($McpKey) { $segredos[$nomePlugin]['mcp_api_key'] = $McpKey }
     $saida = $js.Serialize($dados)
     $dados = $null
     $tmp = "$arq.tmp-$PID"
@@ -391,7 +390,7 @@ function Save-Referencias([string[]]$Nomes) {
 # -Conferir
 # ---------------------------------------------------------------------------
 if ($PSCmdlet.ParameterSetName -eq 'Conferir') {
-    foreach ($n in @('FLASH_ATOR_TOKEN', 'MCP_API_KEY')) {
+    foreach ($n in @('FLASH_ATOR_TOKEN')) {
         $ok = [FlashCofreChaves]::Existe($Prefixo + $n)
         Write-Host ("  {0}: {1}" -f $n, $(if ($ok) { 'gravada' } else { 'AUSENTE' }))
     }
@@ -468,17 +467,15 @@ if ($PSCmdlet.ParameterSetName -eq 'Colar') {
     Write-Host 'Nada do que voce colar aparece na tela.' -ForegroundColor DarkGray
     Write-Host ''
     $ator = Read-Segredo 'Chave do ator da sua dupla'
-    $mcp = Read-Segredo 'Chave dos copilotos'
     $gravados = New-Object System.Collections.Generic.List[string]
     if (Save-NoCofre 'FLASH_ATOR_TOKEN' $ator) { $gravados.Add('FLASH_ATOR_TOKEN') } else { Write-Host '  - FLASH_ATOR_TOKEN: vazia, nada gravado.' -ForegroundColor Yellow }
-    if (Save-NoCofre 'MCP_API_KEY' $mcp) { $gravados.Add('MCP_API_KEY') } else { Write-Host '  - MCP_API_KEY: vazia, nada gravado.' -ForegroundColor Yellow }
     foreach ($n in $gravados) { Write-Host "  - $Prefixo${n}: gravada." -ForegroundColor Green }
     if ($gravados.Count -gt 0) { [void](Save-Referencias $gravados.ToArray()) }
     if (-not $SemPlugin -and $gravados.Count -gt 0) {
-        try { Set-PluginClaude ([string]$ator).Trim() ([string]$mcp).Trim() }
+        try { Set-PluginClaude ([string]$ator).Trim() }
         catch { Write-Host "  - nao consegui configurar o plugin flash-central: $($_.Exception.Message)" -ForegroundColor Yellow }
     }
-    $ator = $null; $mcp = $null
+    $ator = $null
     [GC]::Collect()
     Write-Host ''
     Write-Host 'Pronto. Abra uma sessao nova do Claude Code ou reinicie o Antigravity.' -ForegroundColor Cyan
@@ -584,7 +581,8 @@ try {
     }
 } finally { $senhaApp = $null; $token = $null }
 
-foreach ($p in $resp.credenciais.PSObject.Properties) { $valores[$p.Name] = [string]$p.Value }
+# A MCP_API_KEY abria a Central antiga (#1942): ainda que a API a mande, nao e mais gravada.
+foreach ($p in $resp.credenciais.PSObject.Properties) { if ($p.Name -ne 'MCP_API_KEY') { $valores[$p.Name] = [string]$p.Value } }
 if ($null -eq $maquinas -and $resp.PSObject.Properties['maquinas']) { $maquinas = $resp.maquinas }
 $gravados = New-Object System.Collections.Generic.List[string]
 foreach ($n in @($valores.Keys)) {
@@ -604,7 +602,7 @@ foreach ($a in @($resp.avisos)) { if ($a) { Write-Host "  ! $a" -ForegroundColor
 if ($null -ne $maquinas) { Show-Maquinas $maquinas }
 
 if (-not $SemPlugin) {
-    try { Set-PluginClaude ([string]$valores['FLASH_ATOR_TOKEN']) ([string]$valores['MCP_API_KEY']) }
+    try { Set-PluginClaude ([string]$valores['FLASH_ATOR_TOKEN']) }
     catch { Write-Host "  - nao consegui configurar o plugin flash-central: $($_.Exception.Message)" -ForegroundColor Yellow }
 }
 $valores = $null; $resp = $null

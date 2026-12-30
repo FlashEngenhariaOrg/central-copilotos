@@ -1,7 +1,6 @@
 {
   "destinos": {
     "base": "https://a2a.flashengenharia.com.br",
-    "central": "https://api.flashengenharia.com.br/flash-central-mcp/1.0.0/mcp/hook",
     "a2a": "https://a2a.flashengenharia.com.br/hook",
     "sessao": "https://a2a.flashengenharia.com.br/sessao",
     "vinculo": "https://a2a.flashengenharia.com.br/hook/vinculo"
@@ -14,12 +13,6 @@
     "inicio": {
       "nome": "SessionStart",
       "envios": [
-        {
-          "destino": "central",
-          "m": 8,
-          "timeout": 10,
-          "chave_central": true
-        },
         {
           "destino": "a2a",
           "m": 6,
@@ -69,12 +62,6 @@
     "prompt": {
       "nome": "UserPromptSubmit",
       "envios": [
-        {
-          "destino": "central",
-          "m": 6,
-          "timeout": 8,
-          "chave_central": true
-        },
         {
           "destino": "a2a",
           "m": 4,

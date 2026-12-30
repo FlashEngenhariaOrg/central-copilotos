@@ -4,14 +4,14 @@
       {
         "type": "command",
         "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/gancho.ps1 -Cliente antigravity -Evento SessionStart",
-        "timeout": 18
+        "timeout": 8
       }
     ],
     "PreInvocation": [
       {
         "type": "command",
         "command": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/gancho.ps1 -Cliente antigravity -Evento PreInvocation",
-        "timeout": 13
+        "timeout": 5
       }
     ],
     "Stop": [
